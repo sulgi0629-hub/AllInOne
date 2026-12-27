@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <title>My All In One APP — Emerald v27</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== 1. 홈 대시보드 ==================== -->
+    <section id="view-home">
+      <header class="hero-header">
+        <div class="hero-top-bar">
+          <div class="header-left">
+            <button class="icon-btn-glass" id="btn-menu" title="전체 메뉴" aria-label="메뉴 열기">☰</button>
+            <div class="user-name">My All In One APP</div>
+          </div>
+          <div class="top-right-tools">
+            <button class="theme-pill-glass" id="btn-theme" title="라이트/다크 전환">DARK</button>
+            <button class="icon-btn-glass" id="btn-notif" title="알림">🔔<span class="notif-badge">2</span></button>
+          </div>
+        </div>
+
+        <div class="owner-switch hero-owner-switch" id="home-owner-switch"><button type="button" class="owner-btn active" data-owner="ALL">부부 통합</button><button type="button" class="owner-btn" data-owner="나">나 (본인)</button><button type="button" class="owner-btn" data-owner="와이프">와이프</button></div>
+        <div class="balance-label"><span id="balance-mode-label">총 순자산 (금융+부동산−주담대)</span> · <span id="fx-label">1 USD = ₩1,390</span></div>
+        <div class="balance-row">
+          <div id="total-balance" class="balance-amount">₩0</div>
+          <div class="hero-pills">
+            <button id="btn-net-mode" class="currency-pill" title="순자산/총자산/금융자산 전환">순자산</button>
+            <button id="btn-currency" class="currency-pill">KRW</button>
+          </div>
+        </div>
+        <div id="hero-asset-breakdown" class="hero-breakdown">금융 ₩0 · 부동산 ₩0 · 주담대 -₩0</div>
+
+        <div class="hero-actions">
+          <button id="btn-add-asset" class="pill-btn pill-glass">+ 자산추가</button>
+          <button id="btn-sync" class="pill-btn pill-lime">↗ 동기화</button>
+          <button id="btn-open-settings" class="pill-btn pill-glass">설정</button>
+        </div>
+      </header>
+
+      <div class="content-pad">
+        <!-- 빠른 메뉴 4x2 -->
+        <div class="section-header">
+          <h2 class="section-title">빠른 메뉴</h2>
+        </div>
+        <div class="quick-grid">
+          <button class="quick-item" data-go="assets"><div class="quick-icon-box">💼</div><span class="quick-label">자산</span></button>
+          <button class="quick-item" data-go="dividends"><div class="quick-icon-box">💸</div><span class="quick-label">배당·이자</span></button>
+          <button class="quick-item" data-go="dca"><div class="quick-icon-box">🔄</div><span class="quick-label">자동적립</span></button>
+          <button class="quick-item" id="q-returns"><div class="quick-icon-box">📈</div><span class="quick-label">수익률</span></button>
+          <button class="quick-item" id="q-mail"><div class="quick-icon-box">✉️</div><span class="quick-label">메일요약</span></button>
+          <button class="quick-item" id="q-limits"><div class="quick-icon-box">🛡️</div><span class="quick-label">납입한도</span></button>
+          <button class="quick-item" id="q-goal"><div class="quick-icon-box">🎯</div><span class="quick-label">목표</span></button>
+          <button class="quick-item" id="q-rebal"><div class="quick-icon-box">⚖️</div><span class="quick-label">리밸런싱</span></button>
+        </div>
+
+        <!-- 주요 시장 지수 & 실시간 미니 차트 -->
+        <div class="section-header">
+          <h2 class="section-title">주요 시장 지수 · 선물 · 환율</h2>
+          <span class="section-count" id="auto-refresh-status">5분 자동</span>
+          <button class="section-link" id="btn-refresh-indices">지수 갱신 ↻</button>
+        </div>
+        <div class="indices-grid" id="indices-grid"></div>
+
+        <!-- 오늘의 투자 요약 -->
+        <div class="summary-card">
+          <div class="summary-top">
+            <div class="summary-title">오늘의 투자 요약</div>
+            <button class="live-badge" id="btn-refresh-prices" style="border:none;cursor:pointer;">시세 갱신 ↻</button>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-item">
+              <span class="metric-label">총 수익률</span>
+              <span id="metric-return-pct" class="metric-val lime">+0.0%</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">평가 손익</span>
+              <span id="metric-profit" class="metric-val">₩0</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">월 배당·이자 (세후)</span>
+              <span id="metric-dividend" class="metric-val lime">₩0</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">일일 자동적립</span>
+              <span id="metric-dca" class="metric-val">₩0</span>
+            </div>
+          </div>
+          <div class="sparkline-wrap">
+            <span class="sparkline-label" id="chart-label">순자산 히스토리 (최근 기록)</span>
+            <div class="mini-bars" id="mini-bars"></div>
+          </div>
+        </div>
+
+        <!-- 부부 금융소득종합과세 (인별 연 2,000만 원) -->
+        <div class="section-header" style="margin-top:4px;">
+          <h2 class="section-title">부부 금융소득종합과세 (인별)</h2>
+          <button class="section-link" id="btn-home-go-div">상세 →</button>
+        </div>
+        <div id="home-couple-tax-box"></div>
+
+        <!-- 부동산 · 주담대 요약 (홈 연동) -->
+        <div class="section-header" style="margin-top:4px;">
+          <h2 class="section-title">부동산 · 주담대 요약</h2>
+          <button class="section-link" id="btn-home-go-re">부동산 탭 →</button>
+        </div>
+        <div class="home-re-card" id="home-re-summary"></div>
+
+        <!-- 나의 목표 -->
+        <div class="section-header">
+          <h2 class="section-title">나의 목표</h2>
+          <button class="section-link" id="btn-goal-detail">자세히 →</button>
+        </div>
+        <div class="goal-card">
+          <div class="goal-top">
+            <div>
+              <div class="goal-name" id="goal-name-txt">은퇴 자금 목표</div>
+              <div class="goal-sub" id="goal-sub-txt">₩0 / ₩200,000,000</div>
+            </div>
+            <div class="goal-pct" id="goal-pct-txt">0%</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="goal-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- 연간/총 납입한도 체크 & ISA 3년 만기 D-Day -->
+        <div class="section-header" style="margin-top:16px;">
+          <h2 class="section-title">납입한도 · ISA 만기 체크</h2>
+          <div class="section-actions-inline">
+            <button type="button" class="btn-outline limits-toggle-btn" id="btn-toggle-limits">상세 ▾</button>
+            <button type="button" class="section-link" id="btn-open-limits">수정 →</button>
+          </div>
+        </div>
+        <div id="home-limits-box"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 자동 적립 탭 ==================== -->
+    <section id="view-dca" class="hidden">
+      <div class="sub-header">
+        <h2>자동 적립</h2>
+        <button class="btn-solid" id="btn-add-dca">+ 적립 추가</button>
+      </div>
+      <div class="owner-bar" id="dca-owner-switch"><button type="button" class="owner-chip active" data-owner="ALL">부부 통합</button><button type="button" class="owner-chip" data-owner="나">나</button><button type="button" class="owner-chip" data-owner="와이프">와이프</button></div>
+      <div class="type-tabs" id="dca-type-tabs"></div>
+      <div class="account-tabs" id="dca-account-tabs"></div>
+      <div class="content-pad">
+        <div class="soft-banner">
+          <div>
+            <h3>스마트 자동 모으기</h3>
+            <p id="dca-summary-sub">활성 일일 적립 합계 ₩0</p>
+          </div>
+          <button class="btn-outline" id="btn-run-sync-2">동기화</button>
+        </div>
+        <div class="section-header">
+          <h2 class="section-title" id="dca-list-title">자동 적립 현황</h2>
+          <span class="section-count" id="dca-count">0개</span>
+        </div>
+        <div id="dca-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 자산 탭 ==================== -->
+    <section id="view-assets" class="hidden">
+      <div class="sub-header">
+        <h2>보유 자산</h2>
+        <div class="sub-actions">
+          <button class="btn-outline" id="btn-prices-assets">시세↻</button>
+          <button class="btn-outline" id="btn-toggle-view">그리드</button>
+          <button class="btn-solid" id="btn-add-asset-2">+ 추가</button>
+        </div>
+      </div>
+      <div class="owner-bar" id="asset-owner-switch"><button type="button" class="owner-chip active" data-owner="ALL">부부 통합</button><button type="button" class="owner-chip" data-owner="나">나</button><button type="button" class="owner-chip" data-owner="와이프">와이프</button></div>
+      <div class="type-tabs" id="asset-type-tabs"></div>
+      <div class="account-tabs" id="asset-account-tabs"></div>
+      <div class="search-sort-bar">
+        <input id="asset-search" type="text" placeholder="내 보유 종목명 · 티커 검색..." />
+        <select id="asset-sort">
+          <option value="amount">금액 순</option>
+          <option value="pnl">수익률 순</option>
+          <option value="account">계좌 순</option>
+        </select>
+      </div>
+      <div class="content-pad">
+        <div id="asset-couple-summary"></div>
+        <div class="chart-card" id="asset-alloc-box"></div>
+        <div class="soft-banner">
+          <div>
+            <h3 id="asset-filter-title">전체 계좌</h3>
+            <p id="asset-filter-sub">총 평가액 ₩0</p>
+          </div>
+          <button class="btn-outline" id="btn-open-accounts">계좌 관리</button>
+        </div>
+        <div id="asset-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 배당 탭 ==================== -->
+    <section id="view-dividends" class="hidden">
+      <div class="sub-header">
+        <h2>배당 · 이자</h2>
+        <div class="sub-actions">
+          <button class="btn-outline" id="btn-refresh-dividends">배당↻</button>
+          <button class="btn-outline" id="btn-add-saving">+ 이자</button>
+          <button class="btn-solid" id="btn-add-div">+ 배당</button>
+        </div>
+      </div>
+      <div class="owner-bar" id="div-owner-switch">
+        <button type="button" class="owner-chip active" data-owner="ALL">부부 통합</button>
+        <button type="button" class="owner-chip" data-owner="나">나</button>
+        <button type="button" class="owner-chip" data-owner="와이프">와이프</button>
+      </div>
+      <div class="type-tabs" id="div-type-tabs"></div>
+      <div class="account-tabs" id="div-account-tabs"></div>
+      <div class="content-pad">
+        <div class="div-hero">
+          <div class="div-hero-top">
+            <div class="summary-title" id="div-hero-title">월 예상 금융소득 (배당 + 이자)</div>
+            <div class="tax-toggle">
+              <button class="tax-btn active" id="btn-tax-after">세후</button>
+              <button class="tax-btn" id="btn-tax-before">세전</button>
+            </div>
+          </div>
+          <div class="balance-amount" id="div-total-month">₩0</div>
+          <div class="div-hero-compare" id="div-compare-line">배당 ₩0 + 이자 ₩0 · 세금 -₩0</div>
+          <div class="div-hero-sub" id="div-total-year">연간 누적 예상 세전 ₩0 / 세후 ₩0</div>
+        </div>
+        <div id="fin-tax-box"></div>
+        <div class="chart-card">
+          <div class="section-header" style="margin-bottom:4px;">
+            <h2 class="section-title" id="div-chart-title">월별 배당 · 이자 추이 (세후)</h2>
+            <span class="section-count" id="div-chart-selected">12월</span>
+          </div>
+          <div class="div-bar-chart" id="div-bar-chart"></div>
+          <div class="chart-mini-legend">
+            <span><i class="alloc-dot" style="background:#064e3b;"></i>배당</span>
+            <span><i class="alloc-dot" style="background:#d97706;"></i>적금·예금 이자</span>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top:14px;">
+          <h2 class="section-title">적금 · 예금 · CMA 이자 관리</h2>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn-outline" id="btn-add-saving-2" style="padding:4px 9px;font-size:0.7rem;">+ 이자 추가</button>
+            <span class="section-count" id="saving-count">0건</span>
+          </div>
+        </div>
+        <div id="saving-list"></div>
+
+        <div class="section-header" style="margin-top:16px;">
+          <h2 class="section-title">계좌·종목별 배당 세전/세후</h2>
+          <span class="section-count" id="div-count">0개</span>
+        </div>
+        <div id="div-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 좌측 슬라이드 드로어 -->
+  <div id="drawer-overlay" class="drawer-overlay hidden"></div>
+  <aside id="side-drawer" class="side-drawer hidden">
+    <div class="drawer-head">
+      <div class="user-name">My All In One APP v27</div>
+      <button class="icon-btn-glass" id="btn-close-drawer" style="width:auto;padding:0 12px;border-radius:999px;font-size:0.74rem;">닫기</button>
+    </div>
+    <div class="drawer-label">NAVIGATION</div>
+    <button class="drawer-item" data-drawer-tab="home">00 · 홈 대시보드</button>
+    <button class="drawer-item" data-drawer-tab="assets">01 · 보유 자산 (시세·비중)</button>
+    <button class="drawer-item" data-drawer-tab="dca">02 · 자동 적립 (계좌별)</button>
+    <button class="drawer-item" data-drawer-tab="dividends">03 · 배당·이자 (부부 절세)</button>
+    <button class="drawer-item" data-drawer-tab="realestate">04 · 부동산 · 주담대</button>
+    <div class="drawer-label">TOOLS &amp; SYNC</div>
+    <button class="drawer-item" id="dr-indices">시장 지수·선물·환율 갱신</button>
+    <button class="drawer-item" id="dr-prices">실시간 현재가 일괄 갱신</button>
+    <button class="drawer-item" id="dr-dividends">보유종목 최신 배당금 갱신</button>
+    <button class="drawer-item" id="dr-rebal">리밸런싱 계산기</button>
+    <button class="drawer-item" id="dr-limits">납입한도 · ISA 만기 체크</button>
+    <button class="drawer-item" id="dr-accounts">계좌 추가 · 관리</button>
+    <button class="drawer-item" id="dr-goal">목표 금액 설정</button>
+    <button class="drawer-item" id="dr-settings">Apps Script · 환율 · 백업</button>
+    <button class="drawer-item" id="dr-theme">라이트 / 다크 전환</button>
+    <div class="drawer-label" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">GOOGLE SHEETS</div>
+    <button class="drawer-item" id="dr-sheet">📊 구글 시트 양방향 동기화</button>
+  </aside>
+
+  <!-- 하단 네비게이션 -->
+
+    <!-- ==================== 04. 부동산 · 주담대 ==================== -->
+    <section id="view-realestate" class="hidden">
+      <div class="sub-header">
+        <h2>부동산 · 주담대</h2>
+        <div class="sub-actions">
+          <button class="btn-outline" id="btn-refresh-apt">실거래가↻</button>
+          <button class="btn-solid" id="btn-add-apt">+ 아파트</button>
+        </div>
+      </div>
+
+      <div class="content-pad">
+        <div class="div-hero">
+          <div class="div-hero-top">
+            <div class="summary-title">부동산 순자산 (시세 − 주담대)</div>
+            <span class="section-count" id="re-ltv-badge" style="background:rgba(163,230,53,0.22);color:#d9f99d;">LTV 0%</span>
+          </div>
+          <div class="balance-amount" id="re-net-equity">₩0</div>
+          <div class="div-hero-compare" id="re-summary-line">시세 ₩0 · 주담대 잔액 -₩0</div>
+          <div class="div-hero-sub" id="re-pnl-line">매입가 대비 평가 손익 ₩0 (+0.0%)</div>
+          <div class="div-hero-sub" id="re-auto-badge" style="margin-top:6px;opacity:0.86;">자동 갱신: 하루 1회 · 미조회</div>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">보유 아파트 · 실거래가</h2>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn-outline" id="btn-demo-apt" style="padding:4px 9px;font-size:0.7rem;">상세화면 예시</button>
+            <span class="section-count" id="apt-count">0채</span>
+          </div>
+        </div>
+        <div id="apt-list"></div>
+
+        <div class="section-header" style="margin-top:16px;">
+          <h2 class="section-title">주택담보대출 현황</h2>
+          <button class="section-link" id="btn-open-mortgage">주담대 설정 →</button>
+        </div>
+        <div id="mortgage-card"></div>
+
+        <div class="section-header" style="margin-top:16px;">
+          <h2 class="section-title">월별 원금 · 이자 상환 기록</h2>
+          <button class="btn-solid" id="btn-add-repayment" style="padding:6px 12px;font-size:0.74rem;">+ 이자 입력</button>
+        </div>
+        <div id="repayment-list"></div>
+      </div>
+    </section>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home"><span>🏠</span><span>홈</span></button>
+    <button class="nav-btn" data-tab="assets"><span>💼</span><span>자산</span></button>
+    <button class="nav-btn" data-tab="dca"><span>🔄</span><span>적립</span></button>
+    <button class="nav-btn" data-tab="dividends"><span>💸</span><span>배당·이자</span></button>
+    <button class="nav-btn" data-tab="realestate"><span>🏢</span><span>부동산</span></button>
+  </nav>
+
+  <!-- 모달들 -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3>Apps Script 연동 · 환율 · 백업</h3></div>
+      <div class="field"><label>웹 앱 URL (/exec)</label><input id="input-url" type="url" /></div>
+      <div class="field"><label>보안 토큰 (선택 · 비워두어도 됨)</label><input id="input-token" type="password" /></div>
+      <div class="field"><label>적용 환율 (1 USD 당 KRW)</label><input id="input-fx" type="number" inputmode="numeric" /></div>
+      <div class="field"><label>국토부 실거래가 API 키 (data.go.kr · 매매상세+전월세 활용신청)</label><input id="input-molit-key" type="password" placeholder="공공데이터포털 일반 인증키 입력 시 공식 실거래가 조회" /></div>
+      <div class="modal-actions" style="margin-bottom:10px;">
+        <button id="btn-test-conn" class="btn-outline">시트 Pull</button>
+        <button id="btn-push-conn" class="btn-outline">시트 Push</button>
+        <button id="btn-save-cfg" class="btn-solid">저장</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;">
+        <div class="field"><label>로컬 데이터 백업 / 복원 (JSON)</label></div>
+        <div class="modal-actions">
+          <button id="btn-export-json" class="btn-outline">백업 저장</button>
+          <button id="btn-import-json" class="btn-outline">복원하기</button>
+          <button id="btn-reset-data" class="btn-del" style="flex:0.8;">초기화</button>
+        </div>
+        <input id="file-import-json" type="file" accept="application/json" class="hidden" />
+      </div>
+      <div class="modal-actions"><button id="btn-close-cfg" class="btn-muted">닫기</button></div>
+    </div>
+  </div>
+
+  <div id="asset-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="asset-modal-title">보유 종목 추가</h3></div>
+      <input type="hidden" id="asset-edit-id" value="" />
+      <div class="field">
+        <label>종목 · 티커 자동 검색 (한글/영문 즉시 검색)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="asset-ticker-q" type="text" placeholder="예: 삼성전자, TIGER, SCHD, QQQ, BTC" style="flex:1;" />
+          <button id="btn-ticker-search" class="btn-solid" style="white-space:nowrap;">검색</button>
+        </div>
+        <div id="ticker-results" class="ticker-results hidden"></div>
+      </div>
+      <div class="field"><label>계좌 선택</label><select id="asset-account"></select></div>
+      <div class="field"><label>티커 (실시간 시세 갱신용)</label><input id="asset-ticker" type="text" placeholder="예: 360750.KS, SCHD, KRW-BTC" /></div>
+      <div class="field"><label>종목명</label><input id="asset-name" type="text" placeholder="예: TIGER 미국S&P500" /></div>
+      <div class="field">
+        <label>카테고리</label>
+        <select id="asset-type">
+          <option value="미국ETF">미국ETF</option>
+          <option value="국내주식">국내주식</option>
+          <option value="배당주">배당주</option>
+          <option value="코인">코인</option>
+          <option value="적금·예금">적금·예금</option>
+          <option value="현금">현금</option>
+        </select>
+      </div>
+      <div class="field-row-3">
+        <div class="field"><label>수량</label><input id="asset-qty" type="number" step="0.0001" placeholder="0" inputmode="decimal" /></div>
+        <div class="field"><label>평단가(원)</label><input id="asset-avg" type="number" placeholder="0" inputmode="numeric" /></div>
+        <div class="field"><label>현재가(원)</label><input id="asset-cur" type="number" placeholder="0" inputmode="numeric" /></div>
+      </div>
+      <div class="field"><label>평가 금액 (원)</label><input id="asset-amount" type="number" placeholder="0" inputmode="numeric" /></div>
+      <div class="field"><label>수익률 %</label><input id="asset-pnl" type="number" step="0.1" placeholder="0.0" inputmode="decimal" /></div>
+      <div class="modal-actions">
+        <button id="btn-save-asset" class="btn-solid">저장</button>
+        <button id="btn-close-asset" class="btn-muted">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="limits-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3>부부 인별 납입한도 · ISA 만기 설정</h3></div>
+      <div class="owner-bar" id="limit-owner-tabs" style="padding:0 0 10px;">
+        <button type="button" class="owner-chip active" data-limit-owner="나">나 (본인)</button>
+        <button type="button" class="owner-chip" data-limit-owner="와이프">와이프 (배우자)</button>
+      </div>
+      <div class="field">
+        <label>ISA 유형 (비과세 한도 · 인별 적용)</label>
+        <select id="limit-isa-kind">
+          <option value="2000000">일반형 (연 200만 원 비과세 · 초과 9.9%)</option>
+          <option value="4000000">서민형·농어민 (연 400만 원 비과세 · 초과 9.9%)</option>
+        </select>
+      </div>
+      <div class="field"><label>ISA 올해 누적 납입액 (연 한도 20,000,000원)</label><input id="limit-isa-paid" type="number" inputmode="numeric" /></div>
+      <div class="field"><label>ISA 총 누적 납입액 (총 한도 100,000,000원)</label><input id="limit-isa-total" type="number" inputmode="numeric" /></div>
+      <div class="field"><label>ISA 계좌 개설일 (3년 의무가입 D-Day 계산)</label><input id="limit-isa-open" type="date" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>연저펀 올해 납입 (공제 600만)</label><input id="limit-pension-paid" type="number" inputmode="numeric" /></div>
+        <div class="field"><label>IRP 올해 납입 (권장 300만)</label><input id="limit-irp-paid" type="number" inputmode="numeric" /></div>
+      </div>
+      <div id="limit-live-summary" class="limit-live-summary"></div>
+      <div style="font-size:0.68rem;color:var(--text-muted);margin:-2px 0 10px;line-height:1.45;">※ 2026년 기준: 연저펀 단독 세액공제 연 600만 원, 연저펀+IRP 합산 세액공제 연 900만 원, 합산 총 납입한도 연 1,800만 원(인별).</div>
+      <div class="modal-actions"><button id="btn-save-limits" class="btn-solid">저장</button><button class="btn-muted" onclick="document.getElementById('limits-modal').classList.add('hidden')">닫기</button></div>
+    </div>
+  </div>
+  <div id="rebal-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3>목표 비중 · 리밸런싱 계산기</h3></div>
+      <div id="rebal-body"></div>
+      <div class="modal-actions"><button id="btn-save-rebal" class="btn-solid">목표 비중 저장</button><button class="btn-muted" onclick="document.getElementById('rebal-modal').classList.add('hidden')">닫기</button></div>
+    </div>
+  </div>
+  <div id="accounts-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3>부부 계좌 생성 · 명의 전환 · 삭제</h3></div>
+      <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:8px;">
+        <div class="field">
+          <label>명의 (인별 과세 기준)</label>
+          <select id="input-new-account-owner">
+            <option value="나">나 (본인)</option>
+            <option value="와이프">와이프 (배우자)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>계좌 유형 (세율 자동 적용)</label>
+          <select id="input-new-account-type">
+            <option value="ISA">ISA (비과세/9.9%)</option>
+            <option value="연금저축펀드">연금저축펀드 (0% 이연)</option>
+            <option value="IRP">IRP (0% 이연)</option>
+            <option value="적금·예금">적금·예금 (이자 15.4%)</option>
+            <option value="일반계좌">일반계좌 (배당 15.4%)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>새 계좌 이름 (비워두면 자동 번호 부여)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="input-new-account" type="text" placeholder="예: 키움 ISA, 카카오 적금" style="flex:1;" />
+          <button id="btn-add-account" class="btn-solid" style="white-space:nowrap;">+ 생성</button>
+        </div>
+      </div>
+      <div id="accounts-manage-list" class="info-list" style="max-height:290px;overflow-y:auto;"></div>
+      <div class="modal-actions"><button class="btn-solid" onclick="document.getElementById('accounts-modal').classList.add('hidden')">닫기</button></div>
+    </div>
+  </div>
+  <div id="dca-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="dca-modal-title">자동 적립 추가</h3></div>
+      <input type="hidden" id="dca-edit-id" value="" />
+      <div class="field"><label>계좌 선택</label><select id="dca-account"></select></div>
+      <div class="field">
+        <label>종목명 (보유 종목 선택 또는 직접 입력)</label>
+        <input id="dca-stock" type="text" list="dca-stock-list" placeholder="예: TIGER 미국S&P500, SCHD" />
+        <datalist id="dca-stock-list"></datalist>
+      </div>
+      <div class="field">
+        <label>적립 방식</label>
+        <select id="dca-mode">
+          <option value="amount">일정 금액 (원)</option>
+          <option value="shares">일정 주 (수량)</option>
+        </select>
+      </div>
+      <div class="field"><label>적립 주기 · 시간</label><input id="dca-schedule" type="text" value="매일 오전 8시" /></div>
+      <div class="field"><label id="dca-daily-label">1회 적립금 (원)</label><input id="dca-daily" type="number" step="any" inputmode="decimal" /></div>
+      <div class="field"><label id="dca-total-label">현재 누적액 (원)</label><input id="dca-total" type="number" step="any" inputmode="decimal" /></div>
+      <div class="field"><label>목표 기간 (개월)</label><input id="dca-months" type="number" value="12" inputmode="numeric" /></div>
+      <div class="modal-actions"><button id="btn-save-dca" class="btn-solid">저장</button><button id="btn-close-dca" class="btn-muted">취소</button></div>
+    </div>
+  </div>
+  <div id="div-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="div-modal-title">배당 종목 추가</h3></div>
+      <input type="hidden" id="div-edit-id" value="" />
+      <div class="field"><label>계좌 선택 (세율 자동 적용)</label><select id="div-account"></select></div>
+      <div class="field"><label>티커 (최신 배당 자동 조회용)</label><input id="div-ticker" type="text" placeholder="예: 458730.KS, SCHD, JEPI" /></div>
+      <div class="field"><label>종목명</label><input id="div-name" type="text" /></div>
+      <div class="field"><label>지급 주기</label><input id="div-cycle" type="text" value="월 배당" /></div>
+      <div class="field"><label>지급 월 (ALL 또는 3,6,9,12)</label><input id="div-months" type="text" value="ALL" /></div>
+      <div class="field"><label>월 세전 예상 배당금 (원)</label><input id="div-monthly" type="number" inputmode="numeric" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>배당락일</label><input id="div-exdate" type="date" /></div>
+        <div class="field"><label>배당일</label><input id="div-paydate" type="date" /></div>
+      </div>
+      <div class="modal-actions"><button id="btn-save-div" class="btn-solid">저장</button><button id="btn-close-div" class="btn-muted">취소</button></div>
+    </div>
+  </div>
+
+  <div id="saving-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="saving-modal-title">적금 · 예금 이자 추가</h3></div>
+      <input type="hidden" id="saving-edit-id" value="" />
+      <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;">
+        <div class="field">
+          <label>명의</label>
+          <select id="sav-owner">
+            <option value="나">나 (본인)</option>
+            <option value="와이프">와이프 (배우자)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>연결 계좌</label>
+          <select id="sav-account"></select>
+        </div>
+      </div>
+      <div class="field"><label>상품명 (은행 · 적금/예금 이름)</label><input id="sav-name" type="text" placeholder="예: 국민은행 정기예금, 토스 적금, CMA" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px;">
+        <div class="field">
+          <label>상품 유형</label>
+          <select id="sav-kind">
+            <option value="정기예금">정기예금</option>
+            <option value="정기적금">정기적금</option>
+            <option value="파킹·CMA">파킹·CMA</option>
+            <option value="채권·기타">채권·기타</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>과세 구분 (종합과세 합산 여부)</label>
+          <select id="sav-tax-mode">
+            <option value="일반과세">일반과세 15.4% (종합과세 포함)</option>
+            <option value="세금우대">세금우대 1.4% (분리과세 제외)</option>
+            <option value="비과세">비과세 0% (종합과세 제외)</option>
+            <option value="ISA">ISA 내부 (비과세/9.9% 제외)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:8px;">
+        <div class="field"><label id="sav-principal-label">예치 원금 / 잔액 (원)</label><input id="sav-principal" type="number" inputmode="numeric" placeholder="예: 50000000" /></div>
+        <div class="field"><label>연 금리 (%)</label><input id="sav-rate" type="number" step="0.01" inputmode="decimal" placeholder="예: 3.5" /></div>
+      </div>
+      <div id="sav-install-wrap" class="hidden" style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:8px;">
+        <div class="field"><label>월 납입액 (원 · 단리 자동계산)</label><input id="sav-monthly-pay" type="number" inputmode="numeric" placeholder="예: 1000000" /></div>
+        <div class="field"><label>기간 (개월)</label><input id="sav-term" type="number" inputmode="numeric" value="12" /></div>
+      </div>
+      <div class="field"><label>연 세전 예상 이자 (원 · 자동 계산 · 직접 수정 가능)</label><input id="sav-annual-int" type="number" inputmode="numeric" placeholder="자동 계산됨" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field">
+          <label>지급 방식</label>
+          <select id="sav-pay-cycle">
+            <option value="월지급">매월 이자 지급</option>
+            <option value="만기지급">만기 일시 지급</option>
+            <option value="분기지급">분기 지급</option>
+          </select>
+        </div>
+        <div class="field"><label>지급 월 (ALL 또는 12)</label><input id="sav-pay-months" type="text" value="ALL" /></div>
+      </div>
+      <div class="field"><label>만기일 (선택 · D-Day 표시)</label><input id="sav-maturity" type="date" /></div>
+      <div style="font-size:0.68rem;color:var(--text-muted);margin:-2px 0 10px;line-height:1.4;">※ 원금을 자산 탭에 이중 합산하지 않기 위해 이 상품은 <b>배당·이자 및 금융소득종합과세 계산</b>에만 반영됩니다. (잔액은 자산 탭에서 현금/적금·예금으로 별도 관리 가능)</div>
+      <div class="modal-actions"><button id="btn-save-saving" class="btn-solid">저장</button><button id="btn-close-saving" class="btn-muted">취소</button></div>
+    </div>
+  </div>
+  <div id="returns-modal" class="modal hidden">
+    <div class="modal-box"><div class="modal-head"><h3>수익률 분석</h3></div><div id="returns-body"></div><div class="modal-actions"><button class="btn-solid" onclick="document.getElementById('returns-modal').classList.add('hidden')">닫기</button></div></div>
+  </div>
+  <div id="mail-modal" class="modal hidden">
+    <div class="modal-box"><div class="modal-head"><h3>메일 요약 (Gmail · Naver)</h3></div><div id="mail-summary-body" class="info-list"><div class="info-item"><div class="info-sub">불러오기 버튼을 눌러 최근 7일 배당·체결·Naver 메일을 요약하세요.</div></div></div><div class="modal-actions"><button class="btn-outline" id="btn-mail-sync">요약 불러오기</button><button class="btn-solid" onclick="document.getElementById('mail-modal').classList.add('hidden')">닫기</button></div></div>
+  </div>
+  <div id="sheet-modal" class="modal hidden">
+    <div class="modal-box"><div class="modal-head"><h3>구글 시트 양방향 동기화</h3></div><div class="info-list"><div class="info-item"><div class="info-title">Spreadsheet ID</div><div class="info-sub" id="sheet-id-display" style="word-break:break-all;"></div></div><div class="info-item"><div class="info-title">Apps Script URL</div><div class="info-sub" id="sheet-url-display" style="word-break:break-all;"></div></div></div><div class="modal-actions"><button class="btn-outline" id="btn-open-sheet-link">시트 열기</button><button class="btn-solid" id="btn-sheet-sync">양방향 동기화</button><button class="btn-muted" onclick="document.getElementById('sheet-modal').classList.add('hidden')">닫기</button></div></div>
+  </div>
+  <div id="goal-modal" class="modal hidden">
+    <div class="modal-box"><div class="modal-head"><h3>나의 목표 설정</h3></div><div class="field"><label>목표 이름</label><input id="input-goal-name" type="text" /></div><div class="field"><label>목표 자산 금액 (원)</label><input id="input-goal-target" type="number" inputmode="numeric" /></div><div class="modal-actions"><button id="btn-save-goal" class="btn-solid">저장</button><button class="btn-muted" onclick="document.getElementById('goal-modal').classList.add('hidden')">취소</button></div></div>
+  </div>
+  <div id="goal-detail-modal" class="modal hidden">
+    <div class="modal-box"><div class="modal-head"><h3 id="gd-title">나의 목표 달성 예측</h3></div><div id="goal-detail-body"></div><div class="modal-actions"><button class="btn-outline" id="btn-gd-edit">목표 수정</button><button class="btn-solid" onclick="document.getElementById('goal-detail-modal').classList.add('hidden')">닫기</button></div></div>
+  </div>
+
+
+  <!-- 아파트 추가/수정 모달 -->
+  <div id="apt-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="apt-modal-title">보유 아파트 추가</h3></div>
+      <input type="hidden" id="apt-edit-id" value="" />
+      <input type="hidden" id="apt-lat" value="" />
+      <input type="hidden" id="apt-lng" value="" />
+      <input type="hidden" id="apt-addr" value="" />
+
+      <div class="apt-pick-row">
+        <button type="button" class="btn-outline" id="btn-open-apt-map">🗺️ 지도에서 찾기</button>
+        <button type="button" class="btn-outline" id="btn-open-apt-postcode">🔎 주소 검색</button>
+      </div>
+      <div id="apt-picked-meta" class="apt-picked-meta hidden"></div>
+
+      <div class="field"><label>아파트명</label><input id="apt-name" type="text" placeholder="예: 신영통현대타운3단지, 동탄역 롯데캐슬" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>시/도</label><select id="apt-sido"></select></div>
+        <div class="field"><label>시/군/구</label><select id="apt-sigungu"></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>법정동코드 (5자리 · 수정가능)</label><input id="apt-lawd" type="text" inputmode="numeric" maxlength="5" placeholder="예: 41590" /></div>
+        <div class="field"><label>전용면적 (㎡)</label><input id="apt-area" type="number" step="0.01" inputmode="decimal" placeholder="예: 84.9" /></div>
+      </div>
+      <div class="field"><label>구매가 / 매수가 (원)</label><input id="apt-buy-price" type="number" inputmode="numeric" placeholder="예: 500000000" /></div>
+      <div class="field"><label>최근 실거래가 / 현재 시세 (원)</label><input id="apt-cur-price" type="number" inputmode="numeric" placeholder="조회 버튼으로 자동 입력 또는 직접 입력" /></div>
+      <div class="field"><label>매수일 (선택)</label><input id="apt-buy-date" type="date" /></div>
+      <div style="font-size:0.68rem;color:var(--text-muted);line-height:1.4;margin-bottom:10px;">
+        ※ 행정구역 개편 등으로 코드가 다를 경우 [🔎 주소 검색]으로 최신 코드를 불러오거나 5자리를 직접 수정할 수 있습니다. 저장 시 실거래가 상세 조회가 자동 실행됩니다.
+      </div>
+      <div class="modal-actions">
+        <button id="btn-fetch-apt-single" class="btn-outline" type="button">실거래가 조회</button>
+        <button id="btn-save-apt" class="btn-solid">저장</button>
+        <button id="btn-close-apt" class="btn-muted">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 지도에서 물건지 찾기 모달 (Leaflet + OpenStreetMap · API 키 불필요) -->
+  <div id="apt-map-modal" class="modal hidden" style="z-index:120;">
+    <div class="modal-box" style="max-width:430px;">
+      <div class="modal-head"><h3>지도에서 물건지 찾기</h3></div>
+      <div class="field" style="display:flex;gap:6px;">
+        <input id="apt-map-q" type="text" placeholder="아파트명 또는 동/읍/면 검색 (예: 반월동)" style="flex:1;" />
+        <button type="button" id="btn-apt-map-search" class="btn-solid" style="white-space:nowrap;">검색</button>
+      </div>
+      <div id="apt-map-results" class="apt-map-results hidden"></div>
+      <div id="apt-map-canvas" class="apt-map-canvas">
+        <div style="padding:18px;text-align:center;color:var(--text-muted);font-size:0.78rem;">지도를 불러오는 중...</div>
+      </div>
+      <div id="apt-map-picked" class="apt-picked-meta" style="margin-top:8px;">지도를 터치하거나 검색 결과에서 위치를 선택해 주세요.</div>
+      <div class="modal-actions" style="margin-top:10px;">
+        <button type="button" id="btn-apply-apt-map" class="btn-solid">이 위치로 적용</button>
+        <button type="button" class="btn-muted" onclick="document.getElementById('apt-map-modal').classList.add('hidden')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 주소 검색 모달 (카카오/다음 우편번호 Embedded · API 키 불필요) -->
+  <div id="apt-postcode-modal" class="modal hidden" style="z-index:120;">
+    <div class="modal-box" style="max-width:430px;">
+      <div class="modal-head"><h3>주소 · 단지명 검색</h3></div>
+      <div id="apt-postcode-layer" class="apt-postcode-layer"></div>
+      <div style="font-size:0.68rem;color:var(--text-muted);margin-top:6px;line-height:1.4;">
+        ※ 인터넷 연결이 필요합니다. 선택 시 정식 아파트명·지역·법정동코드(5자리)가 자동으로 채워집니다.
+      </div>
+      <div class="modal-actions" style="margin-top:10px;">
+        <button type="button" class="btn-muted" onclick="document.getElementById('apt-postcode-modal').classList.add('hidden')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 주담대 설정 모달 -->
+  <div id="mortgage-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3>주택담보대출 설정</h3></div>
+      <div class="field"><label>대출명 / 은행</label><input id="mg-bank" type="text" placeholder="예: 국민은행 주택담보대출" /></div>
+      <div class="field"><label>최초 대출 원금 (원)</label><input id="mg-init" type="number" inputmode="numeric" placeholder="예: 400000000" /></div>
+      <div class="field"><label>현재 남은 대출 잔액 (원)</label><input id="mg-remain" type="number" inputmode="numeric" placeholder="예: 380000000" /></div>
+      <div class="field"><label>매월 고정 상환 원금 (원)</label><input id="mg-monthly-principal" type="number" inputmode="numeric" placeholder="예: 1100000 (매달 자동 입력됨)" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>참고 금리 (%)</label><input id="mg-rate" type="number" step="0.01" inputmode="decimal" placeholder="예: 3.85" /></div>
+        <div class="field"><label>매월 납부일 (일)</label><input id="mg-payday" type="number" min="1" max="31" inputmode="numeric" placeholder="25" /></div>
+      </div>
+      <div class="modal-actions"><button id="btn-save-mortgage" class="btn-solid">저장</button><button id="btn-close-mortgage" class="btn-muted">취소</button></div>
+    </div>
+  </div>
+
+  <!-- 월별 상환 기록 (유동 이자 입력) 모달 -->
+  <div id="repayment-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="rep-modal-title">이번 달 주담대 상환 기록</h3></div>
+      <input type="hidden" id="rep-edit-id" value="" />
+      <div class="field"><label>납부 월</label><input id="rep-month" type="month" /></div>
+      <div id="rep-dup-warn" class="rep-dup-warn hidden"></div>
+      <div class="field"><label>고정 상환 원금 (원 · 주담대 설정값 자동 입력)</label><input id="rep-principal" type="number" inputmode="numeric" /></div>
+      <div class="field"><label>이번 달 이자 (원 · 매달 직접 입력)</label><input id="rep-interest" type="number" inputmode="numeric" placeholder="예: 1220000" /></div>
+      <div class="field"><label>메모 (선택)</label><input id="rep-note" type="text" placeholder="예: 변동금리 3.85% 적용" /></div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+        <input id="rep-deduct" type="checkbox" checked style="width:18px;height:18px;margin:0;" />
+        <label for="rep-deduct" style="margin:0;font-size:0.78rem;color:var(--text);">주담대 잔액에서 이번 달 원금 자동 차감</label>
+      </div>
+      <div class="rep-sync-hint">※ 저장·수정·삭제 직후 구글 시트(MortgageLog)에 자동 동기화되며, 같은 납부 월은 중복 등록되지 않습니다.</div>
+      <div class="modal-actions"><button id="btn-save-repayment" class="btn-solid">저장</button><button id="btn-close-repayment" class="btn-muted">취소</button></div>
+    </div>
+  </div>
+
+
+  <!-- ==================== 아파트 실거래가 상세 분석 (v22) ==================== -->
+  <div id="apt-detail-overlay" class="apt-detail-overlay hidden">
+    <div class="apt-detail-shell">
+      <div class="apt-detail-header">
+        <div class="apt-detail-h-left">
+          <button class="apt-detail-back" id="btn-close-apt-detail" aria-label="뒤로">←</button>
+          <div class="apt-detail-title" id="ad-title">단지명</div>
+        </div>
+        <div class="apt-detail-h-tools">
+          <button class="apt-icon-btn" id="ad-btn-map" title="지도/네이버 부동산">지도</button>
+          <button class="apt-icon-btn" id="ad-btn-share" title="요약 복사">↗</button>
+          <button class="apt-icon-btn" id="ad-btn-fav" title="관심 단지">☆</button>
+          <button class="apt-icon-btn" id="ad-btn-memo" title="단지 메모">💬 <span id="ad-memo-count">0</span></button>
+        </div>
+      </div>
+
+      <div id="ad-sample-banner" class="apt-sample-banner hidden">
+        <span>※ 예시 실거래 데이터 (UI 체험용)</span>
+        <button class="apt-link-btn" id="ad-btn-fetch-live">실제 조회 ↻</button>
+      </div>
+
+      <div class="apt-summary-row">
+        <div style="min-width:0;flex:1;">
+          <div class="apt-sel-month" id="ad-sel-month">선택 월 없음</div>
+          <div class="apt-sel-line sale" id="ad-sel-sale">매매 거래내역 없음</div>
+          <div class="apt-sel-line jeonse" id="ad-sel-jeonse">전세 거래내역 없음</div>
+          <div class="apt-sel-line monthly" id="ad-sel-monthly">월세 거래내역 없음</div>
+        </div>
+        <button class="apt-filter-pill" id="ad-btn-filter">
+          <div class="fp-top" id="ad-fp-types">매매, 전세, 월세 ▾</div>
+          <div class="fp-sub" id="ad-fp-area">전체 평형</div>
+        </button>
+      </div>
+
+      <div class="apt-chart-wrap">
+        <div class="apt-vs-bar">
+          <button class="apt-vs-btn" id="ad-btn-vs">VS 가격비교</button>
+          <button class="btn-outline" id="ad-btn-refresh" style="padding:4px 10px;font-size:0.7rem;">최신 조회 ↻</button>
+          <button class="btn-outline" id="ad-btn-load-more-hist" style="padding:4px 10px;font-size:0.7rem;">과거 +1년</button>
+        </div>
+        <svg id="ad-chart-svg" class="apt-chart-svg" viewBox="0 0 420 225"></svg>
+        <div class="apt-chart-legend">
+          <span><i class="apt-leg-dot" style="background:#2563eb;"></i>매매</span>
+          <span><i class="apt-leg-dot" style="background:#ea580c;"></i>전세</span>
+          <span><i class="apt-leg-dot" style="background:#059669;"></i>월세(보증금)</span>
+          <span style="opacity:0.75;">(하단 막대: 건수)</span>
+        </div>
+      </div>
+
+      <div class="apt-range-box">
+        <div class="apt-range-head">
+          <div class="apt-range-txt" id="ad-range-txt">— ~ —</div>
+          <div class="apt-range-btns">
+            <button class="apt-link-btn" id="ad-btn-3y">최근 3년 보기</button>
+          </div>
+        </div>
+        <div class="dual-range">
+          <div class="dual-range-track"></div>
+          <div class="dual-range-fill" id="ad-range-fill"></div>
+          <input type="range" id="ad-range-start" min="0" max="10" value="0" />
+          <input type="range" id="ad-range-end" min="0" max="10" value="10" />
+        </div>
+      </div>
+
+      <div class="apt-dong-bar">
+        <select id="ad-filter-dong" class="apt-dong-select"><option value="">동 선택</option></select>
+        <select id="ad-filter-ho" class="apt-dong-select"><option value="">호/층 선택</option></select>
+        <button id="ad-btn-sell" class="apt-list-cta">집 내놓기 · 기록</button>
+      </div>
+
+      <div class="apt-table-wrap">
+        <table class="apt-tbl">
+          <thead>
+            <tr>
+              <th>계약</th>
+              <th>일</th>
+              <th>정보</th>
+              <th class="sortable" id="ad-sort-price">가격 ⇅</th>
+              <th>타입</th>
+              <th>거래동</th>
+              <th>층</th>
+            </tr>
+          </thead>
+          <tbody id="ad-table-body"></tbody>
+        </table>
+      </div>
+      <div id="ad-data-note" style="padding:8px 16px;font-size:0.68rem;color:var(--text-muted);line-height:1.45;">
+        ※ 국토부 공개 실거래가에는 상세 호수가 일반적으로 포함되지 않으며, 거래동은 등기 완료 매매 일부만 제공됩니다. (직접 기록한 거래·매물은 동/호 모두 필터 가능)
+      </div>
+
+      <div class="apt-nearby-box">
+        <div class="apt-nearby-head" id="ad-nearby-title">주변 최근 거래</div>
+        <div id="ad-nearby-list"></div>
+      </div>
+    </div>
+
+    <div class="apt-bottom-bar">
+      <button class="apt-more-btn" id="ad-btn-more-rows">거래현황 더보기</button>
+      <button class="apt-listings-btn" id="ad-btn-listings">
+        <span>매물</span>
+        <strong id="ad-listings-count">0</strong>
+      </button>
+    </div>
+  </div>
+
+  <!-- 거래유형 / 평형 필터 모달 -->
+  <div id="apt-filter-modal" class="modal hidden" style="z-index:110;">
+    <div class="modal-box">
+      <div class="modal-head"><h3>거래유형 · 평형 필터</h3></div>
+      <div class="field"><label>거래유형 (복수 선택)</label></div>
+      <div class="apt-chk-row">
+        <button type="button" class="apt-chk-pill on sale" data-ftype="매매">매매</button>
+        <button type="button" class="apt-chk-pill on jeonse" data-ftype="전세">전세</button>
+        <button type="button" class="apt-chk-pill on monthly" data-ftype="월세">월세</button>
+      </div>
+      <div class="field">
+        <label>평형 / 전용면적 선택</label>
+        <select id="af-area-select"><option value="ALL">전체 평형</option></select>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-apply-apt-filter" class="btn-solid">적용</button>
+        <button class="btn-muted" onclick="document.getElementById('apt-filter-modal').classList.add('hidden')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VS 가격비교 모달 -->
+  <div id="apt-vs-modal" class="modal hidden" style="z-index:110;">
+    <div class="modal-box">
+      <div class="modal-head"><h3>VS 실거래가 가격비교</h3></div>
+      <div class="field">
+        <label>비교 대상 선택 (보유 아파트)</label>
+        <select id="vs-target-select"></select>
+      </div>
+      <div class="field">
+        <label>비교 기준</label>
+        <select id="vs-deal-type">
+          <option value="매매">매매 가격 추이</option>
+          <option value="전세">전세 가격 추이</option>
+        </select>
+      </div>
+      <svg id="vs-chart-svg" viewBox="0 0 360 190" style="width:100%;height:190px;display:block;margin:6px 0;"></svg>
+      <div id="vs-summary" class="info-item" style="font-size:0.76rem;line-height:1.5;"></div>
+      <div class="modal-actions">
+        <button class="btn-solid" onclick="document.getElementById('apt-vs-modal').classList.add('hidden')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 단지 메모 / 댓글 모달 -->
+  <div id="apt-memo-modal" class="modal hidden" style="z-index:110;">
+    <div class="modal-box">
+      <div class="modal-head"><h3>단지 메모 · 노트</h3></div>
+      <div class="field" style="display:flex;gap:6px;">
+        <input id="ad-memo-input" type="text" placeholder="예: 306동 남향 로열층 시세 체크" style="flex:1;" />
+        <button id="btn-save-apt-memo" class="btn-solid" style="white-space:nowrap;">등록</button>
+      </div>
+      <div id="ad-memo-list" class="info-list" style="max-height:240px;overflow-y:auto;"></div>
+      <div class="modal-actions">
+        <button class="btn-solid" onclick="document.getElementById('apt-memo-modal').classList.add('hidden')">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 집 내놓기 / 실거래 수동 기록 모달 -->
+  <div id="apt-deal-modal" class="modal hidden" style="z-index:110;">
+    <div class="modal-box">
+      <div class="modal-head"><h3>집 내놓기 · 실거래 직접 기록</h3></div>
+      <div class="field">
+        <label>기록 구분</label>
+        <select id="adeal-kind">
+          <option value="listing">집 내놓기 / 관심 매물 기록</option>
+          <option value="deal">실거래 내역 직접 추가 (차트·표 반영)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>거래 유형</label>
+        <select id="adeal-type">
+          <option value="매매">매매</option>
+          <option value="전세">전세</option>
+          <option value="월세">월세</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>계약/등록일</label><input id="adeal-date" type="date" /></div>
+        <div class="field"><label>전용면적 (㎡)</label><input id="adeal-area" type="number" step="0.1" value="84" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>가격/보증금 (만원)</label><input id="adeal-price-man" type="number" inputmode="numeric" placeholder="예: 54500" /></div>
+        <div class="field"><label>월세 (만원 · 월세만)</label><input id="adeal-rent-man" type="number" inputmode="numeric" placeholder="0" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+        <div class="field"><label>거래동</label><input id="adeal-dong" type="text" placeholder="306동" /></div>
+        <div class="field"><label>호수</label><input id="adeal-ho" type="text" placeholder="602호" /></div>
+        <div class="field"><label>층</label><input id="adeal-floor" type="text" placeholder="6" /></div>
+      </div>
+      <div class="field">
+        <label>정보 배지 / 메모</label>
+        <select id="adeal-info">
+          <option value="">일반</option>
+          <option value="갱신">갱신</option>
+          <option value="등기">등기</option>
+          <option value="해제">해제</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-save-adeal" class="btn-solid">저장</button>
+        <button class="btn-muted" onclick="document.getElementById('apt-deal-modal').classList.add('hidden')">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
