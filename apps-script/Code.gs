@@ -9,6 +9,8 @@
  * - POST syncStore : Store 탭(JSON) + Assets/DCA/Dividends 개별 탭 동시 기록
  */
 
+const DEFAULT_MOLIT_API_KEY_ = "8bae5ae9a5d5ebb003853278611b36b5c92b8f930db80f1b0b58d85cf52ff006";
+
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty("SPREADSHEET_ID") || "1CqEP5vrVrSUkECN46CUQeh-R3bwf2eao9fIdynXVQHY";
@@ -47,7 +49,70 @@ const KOREAN_TICKER_MAP_ = [
   { ticker: "KRW-BTC", name: "비트코인 (BTC)", currency: "KRW" },
   { ticker: "KRW-ETH", name: "이더리움 (ETH)", currency: "KRW" },
   { ticker: "KRW-XRP", name: "리플 (XRP)", currency: "KRW" },
-  { ticker: "KRW-SOL", name: "솔라나 (SOL)", currency: "KRW" }
+  { ticker: "KRW-SOL", name: "솔라나 (SOL)", currency: "KRW" },
+  { ticker: "KRW-DOGE", name: "도지코인 (DOGE)", currency: "KRW" },
+  // 국내 주요 대형주 추가
+  { ticker: "000270.KS", name: "기아", currency: "KRW" },
+  { ticker: "373220.KS", name: "LG에너지솔루션", currency: "KRW" },
+  { ticker: "207940.KS", name: "삼성바이오로직스", currency: "KRW" },
+  { ticker: "068270.KS", name: "셀트리온", currency: "KRW" },
+  { ticker: "105560.KS", name: "KB금융", currency: "KRW" },
+  { ticker: "055550.KS", name: "신한지주", currency: "KRW" },
+  { ticker: "086790.KS", name: "하나금융지주", currency: "KRW" },
+  { ticker: "005935.KS", name: "삼성전자우", currency: "KRW" },
+  // 국내 주요 코스닥(.KQ) 종목
+  { ticker: "247540.KQ", name: "에코프로비엠", currency: "KRW" },
+  { ticker: "086520.KQ", name: "에코프로", currency: "KRW" },
+  { ticker: "196170.KQ", name: "알테오젠", currency: "KRW" },
+  { ticker: "028300.KQ", name: "HLB", currency: "KRW" },
+  { ticker: "277810.KQ", name: "레인보우로보틱스", currency: "KRW" },
+  { ticker: "058470.KQ", name: "리노공업", currency: "KRW" },
+  { ticker: "263750.KQ", name: "펄어비스", currency: "KRW" },
+  { ticker: "035900.KQ", name: "JYP Ent.", currency: "KRW" },
+  { ticker: "041510.KQ", name: "에스엠", currency: "KRW" },
+  { ticker: "293490.KQ", name: "카카오게임즈", currency: "KRW" },
+  { ticker: "068760.KQ", name: "셀트리온제약", currency: "KRW" },
+  { ticker: "214150.KQ", name: "클래시스", currency: "KRW" },
+  { ticker: "141080.KQ", name: "리가켐바이오", currency: "KRW" },
+  { ticker: "145020.KQ", name: "휴젤", currency: "KRW" },
+  { ticker: "214450.KQ", name: "파마리서치", currency: "KRW" },
+  { ticker: "000250.KQ", name: "삼천당제약", currency: "KRW" },
+  // 국내 인기 ETF / 커버드콜
+  { ticker: "486290.KS", name: "TIGER 미국나스닥100타겟데일리커버드콜", currency: "KRW" },
+  { ticker: "482730.KS", name: "TIGER 미국S&P500타겟데일리커버드콜", currency: "KRW" },
+  { ticker: "489250.KS", name: "TIGER 미국배당다우존스타겟커버드콜2호", currency: "KRW" },
+  { ticker: "476800.KS", name: "KODEX 한국부동산리츠인프라", currency: "KRW" },
+  { ticker: "483290.KS", name: "KODEX 미국배당다우존스타겟커버드콜", currency: "KRW" },
+  { ticker: "474220.KS", name: "TIGER 미국테크TOP10타겟커버드콜", currency: "KRW" },
+  { ticker: "491620.KS", name: "RISE 미국테크100데일리고정커버드콜", currency: "KRW" },
+  { ticker: "490490.KS", name: "SOL 미국배당미국채혼합50", currency: "KRW" },
+  { ticker: "472150.KS", name: "TIGER 배당커버드콜액티브", currency: "KRW" },
+  { ticker: "441680.KS", name: "TIGER 미국나스닥100커버드콜(합성)", currency: "KRW" },
+  { ticker: "480030.KS", name: "ACE 미국500데일리타겟커버드콜(합성)", currency: "KRW" },
+  { ticker: "480040.KS", name: "ACE 미국반도체데일리타겟커버드콜(합성)", currency: "KRW" },
+  { ticker: "480020.KS", name: "ACE 미국빅테크7+데일리타겟커버드콜(합성)", currency: "KRW" },
+  { ticker: "367380.KS", name: "ACE 미국나스닥100", currency: "KRW" },
+  { ticker: "360200.KS", name: "ACE 미국S&P500", currency: "KRW" },
+  { ticker: "402970.KS", name: "ACE 미국배당다우존스", currency: "KRW" },
+  // 미국 인기 배당/커버드콜/기술주
+  { ticker: "QYLD", name: "QYLD (Global X Nasdaq 100 Covered Call)", currency: "USD" },
+  { ticker: "XYLD", name: "XYLD (Global X S&P 500 Covered Call)", currency: "USD" },
+  { ticker: "RYLD", name: "RYLD (Global X Russell 2000 Covered Call)", currency: "USD" },
+  { ticker: "SPYI", name: "SPYI (NEOS S&P 500 High Income ETF)", currency: "USD" },
+  { ticker: "QQQI", name: "QQQI (NEOS Nasdaq-100 High Income ETF)", currency: "USD" },
+  { ticker: "DIVO", name: "DIVO (Amplify CWP Enhanced Dividend)", currency: "USD" },
+  { ticker: "SVOL", name: "SVOL (Simplify Volatility Premium)", currency: "USD" },
+  { ticker: "TSLY", name: "TSLY (YieldMax TSLA Option Income)", currency: "USD" },
+  { ticker: "NVDY", name: "NVDY (YieldMax NVDA Option Income)", currency: "USD" },
+  { ticker: "CONY", name: "CONY (YieldMax COIN Option Income)", currency: "USD" },
+  { ticker: "MSTY", name: "MSTY (YieldMax MSTR Option Income)", currency: "USD" },
+  { ticker: "YMAX", name: "YMAX (YieldMax Universe Fund of Option)", currency: "USD" },
+  { ticker: "AMZN", name: "아마존 (Amazon)", currency: "USD" },
+  { ticker: "GOOGL", name: "알파벳 A (Alphabet/Google)", currency: "USD" },
+  { ticker: "META", name: "메타 (Meta Platforms)", currency: "USD" },
+  { ticker: "O", name: "리얼티인컴 (Realty Income)", currency: "USD" },
+  { ticker: "MAIN", name: "메인스트리트캐피탈 (Main Street Capital)", currency: "USD" },
+  { ticker: "KO", name: "코카콜라 (Coca-Cola)", currency: "USD" }
 ];
 
 function getUsdKrwRate_() {
@@ -120,23 +185,107 @@ function fetchAllIndices_() {
   return out;
 }
 
+function normalizeCoinTicker_(raw) {
+  const s = String(raw || "").trim();
+  const u = s.toUpperCase();
+  const coinMap = {
+    "비트코인": "KRW-BTC", "BTC": "KRW-BTC", "KRW-BTC": "KRW-BTC",
+    "이더리움": "KRW-ETH", "ETH": "KRW-ETH", "KRW-ETH": "KRW-ETH",
+    "리플": "KRW-XRP", "XRP": "KRW-XRP", "KRW-XRP": "KRW-XRP",
+    "솔라나": "KRW-SOL", "SOL": "KRW-SOL", "KRW-SOL": "KRW-SOL",
+    "도지코인": "KRW-DOGE", "도지": "KRW-DOGE", "DOGE": "KRW-DOGE", "KRW-DOGE": "KRW-DOGE"
+  };
+  if (coinMap[u]) return coinMap[u];
+  if (coinMap[s]) return coinMap[s];
+  if (u.indexOf("KRW-") === 0) return u;
+  return "";
+}
+
+function detectKrxInfo_(code6) {
+  const c = String(code6 || "").trim().replace(/\.(KS|KQ)$/i, "");
+  if (!/^\d{6}$/.test(c)) return null;
+  // 1) 네이버 모바일 종목 기본 API (코스피 KS / 코스닥 KQ 정확 판별)
+  try {
+    const res = UrlFetchApp.fetch("https://m.stock.naver.com/api/stock/" + encodeURIComponent(c) + "/basic", { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText());
+      const exObj = (json && json.stockExchangeType) || {};
+      const exCode = String(exObj.code || exObj.name || json.sosok || "").toUpperCase();
+      const rCode = String((json && json.reutersCode) || "").toUpperCase();
+      let suffix = ".KS";
+      if (rCode.indexOf(".KQ") > -1 || exCode.indexOf("KQ") > -1 || exCode.indexOf("KOSDAQ") > -1 || exCode.indexOf("코스닥") > -1) {
+        suffix = ".KQ";
+      } else if (rCode.indexOf(".KS") > -1 || exCode.indexOf("KS") > -1 || exCode.indexOf("KOSPI") > -1 || exCode.indexOf("코스피") > -1) {
+        suffix = ".KS";
+      }
+      return {
+        ticker: c + suffix,
+        suffix: suffix,
+        name: (json && (json.stockName || json.itemName)) || c,
+        marketLabel: suffix === ".KQ" ? "코스닥 (.KQ)" : "코스피 (.KS)",
+        currency: "KRW"
+      };
+    }
+  } catch (e) {}
+
+  // 2) 네이버 자동완성 보조 판별
+  try {
+    const hits = searchNaverStocks_(c);
+    const exact = hits.find(function (it) { return String(it.ticker || "").indexOf(c + ".") === 0; });
+    if (exact) {
+      const sfx = exact.ticker.endsWith(".KQ") ? ".KQ" : ".KS";
+      return {
+        ticker: exact.ticker,
+        suffix: sfx,
+        name: exact.name || c,
+        marketLabel: sfx === ".KQ" ? "코스닥 (.KQ)" : "코스피 (.KS)",
+        currency: "KRW"
+      };
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 function fetchSinglePrice_(ticker) {
   if (!ticker) return null;
-  const t = String(ticker).trim().toUpperCase();
-  if (t.startsWith("KRW-") || ["BTC", "ETH", "XRP", "SOL", "DOGE"].indexOf(t) > -1) {
-    const market = t.startsWith("KRW-") ? t : "KRW-" + t;
+  const raw = String(ticker).trim();
+  const coinTk = normalizeCoinTicker_(raw);
+  if (coinTk) {
     try {
-      const res = UrlFetchApp.fetch("https://api.upbit.com/v1/ticker?markets=" + encodeURIComponent(market), { muteHttpExceptions: true });
+      const res = UrlFetchApp.fetch("https://api.upbit.com/v1/ticker?markets=" + encodeURIComponent(coinTk), { muteHttpExceptions: true });
       if (res.getResponseCode() === 200) {
         const arr = JSON.parse(res.getContentText());
         if (Array.isArray(arr) && arr.length > 0) {
-          return { ticker: market, name: market, price: Number(arr[0].trade_price), currency: "KRW", source: "Upbit" };
+          const chgRate = Number(arr[0].signed_change_rate || 0) * 100;
+          return {
+            ticker: coinTk,
+            resolvedTicker: coinTk,
+            marketLabel: "업비트 코인",
+            name: coinTk,
+            price: Number(arr[0].trade_price),
+            dayChgPct: Number(chgRate.toFixed(2)),
+            currency: "KRW",
+            source: "Upbit"
+          };
         }
       }
     } catch (e) {}
   }
+
+  const t = raw.toUpperCase();
   let candidates = [t];
-  if (/^\d{6}$/.test(t)) candidates = [t + ".KS", t + ".KQ"];
+  let krxMeta = null;
+  if (/^\d{6}$/.test(t)) {
+    krxMeta = detectKrxInfo_(t);
+    if (krxMeta && krxMeta.suffix === ".KQ") candidates = [t + ".KQ", t + ".KS"];
+    else candidates = [t + ".KS", t + ".KQ"];
+  } else if (/^\d{6}\.(KS|KQ)$/.test(t)) {
+    const base6 = t.slice(0, 6);
+    const other = t.endsWith(".KS") ? base6 + ".KQ" : base6 + ".KS";
+    candidates = [t, other];
+  }
+
   for (let i = 0; i < candidates.length; i++) {
     const sym = candidates[i];
     try {
@@ -146,10 +295,17 @@ function fetchSinglePrice_(ticker) {
       const json = JSON.parse(res.getContentText());
       const meta = json && json.chart && json.chart.result && json.chart.result[0] && json.chart.result[0].meta;
       if (meta && meta.regularMarketPrice) {
+        const yPrice = Number(meta.regularMarketPrice);
+        const yPrev = Number(meta.chartPreviousClose || meta.previousClose || yPrice);
+        const yChg = yPrev > 0 ? Number((((yPrice - yPrev) / yPrev) * 100).toFixed(2)) : 0;
+        const mLbl = sym.endsWith(".KQ") ? "코스닥 (.KQ)" : (sym.endsWith(".KS") ? "코스피 (.KS)" : "미국/글로벌");
         return {
-          ticker: sym,
-          name: meta.shortName || meta.symbol || sym,
-          price: Number(meta.regularMarketPrice),
+          ticker: raw,
+          resolvedTicker: sym,
+          marketLabel: mLbl,
+          name: (krxMeta && krxMeta.name) || meta.shortName || meta.symbol || sym,
+          price: yPrice,
+          dayChgPct: yChg,
           currency: meta.currency || (sym.endsWith(".KS") || sym.endsWith(".KQ") ? "KRW" : "USD"),
           source: "YahooFinance"
         };
@@ -162,32 +318,141 @@ function fetchSinglePrice_(ticker) {
 function searchNaverStocks_(q) {
   const out = [];
   try {
-    const url = "https://ac.stock.naver.com/ac?q=" + encodeURIComponent(q) + "&target=stock,index,marketindicator";
+    const url = "https://ac.stock.naver.com/ac?q=" + encodeURIComponent(q) + "&target=stock";
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return out;
     const json = JSON.parse(res.getContentText());
     const items = (json && json.items) || [];
     items.forEach(function (it) {
       if (!it || !it.code) return;
-      const isDomestic = /^\d{6}$/.test(String(it.code));
-      const isUS = (it.nationCode === "USA") || (it.typeCode && String(it.typeCode).indexOf("NASDAQ") > -1) || (it.typeCode && String(it.typeCode).indexOf("NYSE") > -1) || (it.typeCode && String(it.typeCode).indexOf("AMEX") > -1);
-      let ticker = String(it.code);
+      const codeStr = String(it.code).trim();
+      const reuters = String(it.reutersCode || "").toUpperCase();
+      const typeStr = String(it.typeName || it.typeCode || "").toUpperCase();
+      const isDomestic = /^\d{6}$/.test(codeStr);
+      const isUS = (it.nationCode === "USA") || typeStr.indexOf("NASDAQ") > -1 || typeStr.indexOf("NYSE") > -1 || typeStr.indexOf("AMEX") > -1;
+      let ticker = codeStr;
       let currency = isUS ? "USD" : "KRW";
+      let marketLabel = isUS ? "미국/글로벌" : "KRX/Naver";
       if (isDomestic) {
-        const typeStr = String(it.typeName || it.typeCode || "").toUpperCase();
-        ticker = (typeStr.indexOf("KOSDAQ") > -1 || typeStr.indexOf("코스닥") > -1) ? it.code + ".KQ" : it.code + ".KS";
+        let sfx = ".KS";
+        if (reuters.endsWith(".KQ") || typeStr.indexOf("KOSDAQ") > -1 || typeStr.indexOf("코스닥") > -1) sfx = ".KQ";
+        else if (reuters.endsWith(".KS") || typeStr.indexOf("KOSPI") > -1 || typeStr.indexOf("코스피") > -1) sfx = ".KS";
+        else {
+          const det = detectKrxInfo_(codeStr);
+          if (det) sfx = det.suffix;
+        }
+        ticker = codeStr + sfx;
         currency = "KRW";
+        marketLabel = sfx === ".KQ" ? "코스닥 (.KQ)" : "코스피 (.KS)";
       }
       out.push({
         ticker: ticker,
-        name: it.name || it.code,
+        resolvedTicker: ticker,
+        marketLabel: marketLabel,
+        name: it.name || codeStr,
         price: null,
         currency: currency,
-        source: isDomestic ? "KRX/Naver" : (it.typeCode || "Naver")
+        source: isDomestic ? marketLabel : (it.typeCode || "Naver")
       });
     });
   } catch (e) {}
   return out;
+}
+
+function resolveTicker_(rawQ) {
+  const q = String(rawQ || "").trim();
+  if (!q) return null;
+  const kwLower = q.toLowerCase();
+  const kwNorm = kwLower.replace(/\s+/g, "");
+
+  // 1) 코인 별칭/티커 우선 확인
+  const coinTk = normalizeCoinTicker_(q);
+  if (coinTk) {
+    const p = fetchSinglePrice_(coinTk);
+    return p || { ticker: coinTk, resolvedTicker: coinTk, marketLabel: "업비트 코인", name: q, price: null, currency: "KRW", source: "Coin" };
+  }
+
+  // 2) 내장 사전 정확 매칭 (공백 무시)
+  const exactPreset = KOREAN_TICKER_MAP_.find(function (it) {
+    return it.ticker.toLowerCase() === kwLower ||
+      it.ticker.replace(/\.(KS|KQ)$/i, "").toLowerCase() === kwLower ||
+      it.name.toLowerCase().replace(/\s+/g, "") === kwNorm;
+  });
+  if (exactPreset) {
+    const p = fetchSinglePrice_(exactPreset.ticker);
+    return {
+      ticker: exactPreset.ticker,
+      resolvedTicker: (p && p.resolvedTicker) || exactPreset.ticker,
+      marketLabel: (p && p.marketLabel) || (exactPreset.ticker.endsWith(".KQ") ? "코스닥 (.KQ)" : (exactPreset.ticker.endsWith(".KS") ? "코스피 (.KS)" : "미국/글로벌")),
+      name: exactPreset.name,
+      price: (p && p.price) || null,
+      dayChgPct: (p && p.dayChgPct != null) ? p.dayChgPct : null,
+      currency: (p && p.currency) || exactPreset.currency,
+      source: "Preset"
+    };
+  }
+
+  // 3) 6자리 숫자 또는 .KS/.KQ 코드 -> 네이버 + 야후로 정확한 시장 접미사 확정
+  if (/^\d{6}(\.(KS|KQ))?$/i.test(q)) {
+    const code6 = q.slice(0, 6);
+    const det = detectKrxInfo_(code6);
+    const primary = det ? det.ticker : (q.indexOf(".") > -1 ? q.toUpperCase() : code6 + ".KS");
+    const p = fetchSinglePrice_(primary);
+    if (p) return p;
+    if (det) return { ticker: det.ticker, resolvedTicker: det.ticker, marketLabel: det.marketLabel, name: det.name, price: null, currency: "KRW", source: "Naver" };
+  }
+
+  // 4) 한글/영문 종목명 검색 (네이버 주식 자동완성 우선 -> 야후 검색)
+  const naverHits = searchNaverStocks_(q);
+  if (naverHits.length) {
+    const exactNaver = naverHits.find(function (h) {
+      return String(h.name || "").toLowerCase().replace(/\s+/g, "") === kwNorm ||
+        String(h.ticker || "").toLowerCase() === kwLower ||
+        String(h.ticker || "").replace(/\.(KS|KQ)$/i, "").toLowerCase() === kwLower;
+    });
+    const chosen = exactNaver || naverHits[0];
+    const p = fetchSinglePrice_(chosen.ticker);
+    return {
+      ticker: chosen.ticker,
+      resolvedTicker: (p && p.resolvedTicker) || chosen.ticker,
+      marketLabel: (p && p.marketLabel) || chosen.marketLabel || "KRX/Naver",
+      name: chosen.name || q,
+      price: (p && p.price) || null,
+      dayChgPct: (p && p.dayChgPct != null) ? p.dayChgPct : null,
+      currency: (p && p.currency) || chosen.currency || "KRW",
+      source: "Naver"
+    };
+  }
+
+  // 5) 직접 영문 티커 조회
+  const direct = fetchSinglePrice_(q);
+  if (direct && direct.price) return direct;
+
+  // 6) 야후 검색 보조
+  try {
+    const url = "https://query1.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(q) + "&quotesCount=6&newsCount=0";
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText());
+      const quotes = (json && json.quotes) || [];
+      if (quotes.length && quotes[0].symbol) {
+        const sym = quotes[0].symbol;
+        const p = fetchSinglePrice_(sym);
+        return {
+          ticker: sym,
+          resolvedTicker: (p && p.resolvedTicker) || sym,
+          marketLabel: (p && p.marketLabel) || (sym.endsWith(".KQ") ? "코스닥 (.KQ)" : (sym.endsWith(".KS") ? "코스피 (.KS)" : "미국/글로벌")),
+          name: quotes[0].shortname || quotes[0].longname || sym,
+          price: (p && p.price) || null,
+          dayChgPct: (p && p.dayChgPct != null) ? p.dayChgPct : null,
+          currency: (p && p.currency) || quotes[0].currency || "USD",
+          source: "Yahoo"
+        };
+      }
+    }
+  } catch (e) {}
+
+  return null;
 }
 
 function searchTickers_(q) {
@@ -501,59 +766,89 @@ function fetchNaverDividendFallback_(code6, fallbackPrice) {
 
 function fetchDividendInfo_(rawTicker) {
   if (!rawTicker) return null;
-  let tk = String(rawTicker).trim().toUpperCase();
-  if (!tk || tk.indexOf("KRW-") === 0) return null;
-  if (/^\d{6}$/.test(tk)) tk = tk + ".KS";
+  const orig = String(rawTicker).trim();
+  const coinTk = normalizeCoinTicker_(orig);
+  if (coinTk) return null;
 
+  let tk = orig.toUpperCase();
+  let candidates = [tk];
+  if (/^\d{6}$/.test(tk)) {
+    const det = detectKrxInfo_(tk);
+    if (det && det.suffix === ".KQ") candidates = [tk + ".KQ", tk + ".KS"];
+    else candidates = [tk + ".KS", tk + ".KQ"];
+  } else if (/^\d{6}\.(KS|KQ)$/.test(tk)) {
+    const base6 = tk.slice(0, 6);
+    const other = tk.endsWith(".KS") ? base6 + ".KQ" : base6 + ".KS";
+    candidates = [tk, other];
+  } else if (/[\u3131-\uD79D]/.test(tk)) {
+    const resMatch = resolveTicker_(orig);
+    if (resMatch && resMatch.resolvedTicker && !resMatch.resolvedTicker.startsWith("KRW-")) {
+      candidates = [resMatch.resolvedTicker];
+    } else {
+      return null;
+    }
+  }
+
+  let resolvedTk = candidates[0];
   let price = 0;
-  let currency = (tk.indexOf(".KS") > -1 || tk.indexOf(".KQ") > -1) ? "KRW" : "USD";
+  let currency = (resolvedTk.indexOf(".KS") > -1 || resolvedTk.indexOf(".KQ") > -1) ? "KRW" : "USD";
   let annualDiv = 0;
   let payCount = 0;
   let monthsSet = {};
   let lastDiv = 0;
   let lastTs = 0;
 
-  try {
-    const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(tk) + "?range=1y&interval=1mo&events=div";
-    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (res.getResponseCode() === 200) {
+  for (let ci = 0; ci < candidates.length; ci++) {
+    const cand = candidates[ci];
+    try {
+      const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(cand) + "?range=1y&interval=1mo&events=div";
+      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) continue;
       const json = JSON.parse(res.getContentText());
       const result = json && json.chart && json.chart.result && json.chart.result[0];
-      if (result) {
-        const meta = result.meta || {};
-        price = Number(meta.regularMarketPrice || meta.chartPreviousClose || 0);
-        if (meta.currency) currency = meta.currency;
-        const divObj = result.events && result.events.dividends;
-        if (divObj) {
-          Object.keys(divObj).forEach(function (k) {
-            const d = divObj[k];
-            const amt = Number(d && d.amount || 0);
-            const ts = Number(d && d.date || 0);
-            if (amt > 0) {
-              annualDiv += amt;
-              payCount++;
-              if (ts > 0) {
-                const m = new Date(ts * 1000).getMonth() + 1;
-                monthsSet[m] = true;
-                if (ts > lastTs) { lastTs = ts; lastDiv = amt; }
-              }
-            }
-          });
-        }
-      }
-    }
-  } catch (e) {}
+      if (!result) continue;
+      const meta = result.meta || {};
+      const candPrice = Number(meta.regularMarketPrice || meta.chartPreviousClose || 0);
+      const divObj = result.events && result.events.dividends;
+      if (candPrice <= 0 && !divObj) continue;
 
-  const cal = fetchYahooDivCalendar_(tk);
+      resolvedTk = cand;
+      price = candPrice;
+      if (meta.currency) currency = meta.currency;
+      else currency = (cand.indexOf(".KS") > -1 || cand.indexOf(".KQ") > -1) ? "KRW" : "USD";
+      if (divObj) {
+        Object.keys(divObj).forEach(function (k) {
+          const d = divObj[k];
+          const amt = Number(d && d.amount || 0);
+          const ts = Number(d && d.date || 0);
+          if (amt > 0) {
+            annualDiv += amt;
+            payCount++;
+            if (ts > 0) {
+              const m = new Date(ts * 1000).getMonth() + 1;
+              monthsSet[m] = true;
+              if (ts > lastTs) { lastTs = ts; lastDiv = amt; }
+            }
+          }
+        });
+      }
+      break;
+    } catch (e) {}
+  }
+
+  const cal = fetchYahooDivCalendar_(resolvedTk);
   let exDivDate = cal.exDivDate || (lastTs > 0 ? new Date(lastTs * 1000).toISOString().slice(0, 10) : "");
   let payDate = cal.payDate || "";
+  const mLabel = resolvedTk.endsWith(".KQ") ? "코스닥 (.KQ)" : (resolvedTk.endsWith(".KS") ? "코스피 (.KS)" : "미국/글로벌");
 
-  if (tk.indexOf(".KS") > -1 || tk.indexOf(".KQ") > -1) {
-    const code6 = tk.replace(/\.(KS|KQ)$/, "");
+  if (resolvedTk.indexOf(".KS") > -1 || resolvedTk.indexOf(".KQ") > -1) {
+    const code6 = resolvedTk.replace(/\.(KS|KQ)$/, "");
     const naverDiv = fetchNaverDividendFallback_(code6, price);
     if (naverDiv) {
       if (annualDiv <= 0 && naverDiv.annualDiv > 0) {
         naverDiv.ticker = rawTicker;
+        naverDiv.resolvedTicker = resolvedTk;
+        naverDiv.marketLabel = mLabel;
         if (!naverDiv.exDivDate && exDivDate) naverDiv.exDivDate = exDivDate;
         if (!naverDiv.payDate && payDate) naverDiv.payDate = payDate;
         return naverDiv;
@@ -576,6 +871,8 @@ function fetchDividendInfo_(rawTicker) {
 
   return {
     ticker: rawTicker,
+    resolvedTicker: resolvedTk,
+    marketLabel: mLabel,
     price: price,
     currency: currency,
     annualDiv: Number(annualDiv.toFixed(4)),
@@ -746,7 +1043,7 @@ function fetchNaverAptFallback_(aptName, region, targetArea) {
 }
 
 function fetchAptRecentPrice_(aptName, region, lawdCd, area, reqApiKey) {
-  const propKey = PropertiesService.getScriptProperties().getProperty("MOLIT_API_KEY") || "";
+  const propKey = PropertiesService.getScriptProperties().getProperty("MOLIT_API_KEY") || DEFAULT_MOLIT_API_KEY_;
   const apiKey = String(reqApiKey || propKey || "").trim();
 
   // 1) 국토교통부 공식 실거래가 API (공공데이터포털 키가 있을 때 최우선)
@@ -996,7 +1293,7 @@ function fetchNaverAptFullFallback_(aptName, region, targetArea) {
 }
 
 function fetchAptHistory_(aptName, region, lawdCd, area, reqApiKey, months, offsetMonths) {
-  const propKey = PropertiesService.getScriptProperties().getProperty("MOLIT_API_KEY") || "";
+  const propKey = PropertiesService.getScriptProperties().getProperty("MOLIT_API_KEY") || DEFAULT_MOLIT_API_KEY_;
   const apiKey = String(reqApiKey || propKey || "").trim();
 
   if (apiKey && lawdCd) {
@@ -1039,6 +1336,7 @@ function doGet(e) {
     if (type === "ping") return jsonOut_({ ok: true, message: "pong", fxRate: getUsdKrwRate_(), ts: new Date().toISOString() });
     if (type === "indices") return jsonOut_({ ok: true, indices: fetchAllIndices_(), fxRate: getUsdKrwRate_(), ts: new Date().toISOString() });
     if (type === "search") return jsonOut_({ ok: true, results: searchTickers_(p.q || ""), fxRate: getUsdKrwRate_() });
+    if (type === "resolve") return jsonOut_({ ok: true, match: resolveTicker_(p.q || ""), fxRate: getUsdKrwRate_() });
     if (type === "mail") return jsonOut_({ ok: true, mail: getMailSummary_() });
     if (type === "aptHistory") {
       const r = fetchAptHistory_(p.q || "", p.region || "", p.lawdCd || "", p.area || "", p.apiKey || "", p.months || 12, p.offsetMonths || 0);

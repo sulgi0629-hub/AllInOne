@@ -1,6 +1,6 @@
 const CFG_KEY = "myhub_gas_cfg_v1";
 const THEME_KEY = "myhub_theme_v1";
-const STORE_KEY = "myhub_local_store_v27";
+const STORE_KEY = "myhub_local_store_v29";
 
 const LOCAL_TICKER_DICT = [
   // 국내 주요 주식
@@ -67,14 +67,56 @@ const LOCAL_TICKER_DICT = [
   { ticker: "KRW-BTC", name: "비트코인 (BTC)", currency: "KRW" },
   { ticker: "KRW-ETH", name: "이더리움 (ETH)", currency: "KRW" },
   { ticker: "KRW-XRP", name: "리플 (XRP)", currency: "KRW" },
-  { ticker: "KRW-SOL", name: "솔라나 (SOL)", currency: "KRW" }
+  { ticker: "KRW-SOL", name: "솔라나 (SOL)", currency: "KRW" },
+  { ticker: "KRW-DOGE", name: "도지코인 (DOGE)", currency: "KRW" },
+  // 국내 주요 코스닥 (.KQ) 종목
+  { ticker: "247540.KQ", name: "에코프로비엠", currency: "KRW" },
+  { ticker: "086520.KQ", name: "에코프로", currency: "KRW" },
+  { ticker: "196170.KQ", name: "알테오젠", currency: "KRW" },
+  { ticker: "028300.KQ", name: "HLB", currency: "KRW" },
+  { ticker: "277810.KQ", name: "레인보우로보틱스", currency: "KRW" },
+  { ticker: "058470.KQ", name: "리노공업", currency: "KRW" },
+  { ticker: "263750.KQ", name: "펄어비스", currency: "KRW" },
+  { ticker: "035900.KQ", name: "JYP Ent.", currency: "KRW" },
+  { ticker: "041510.KQ", name: "에스엠", currency: "KRW" },
+  { ticker: "293490.KQ", name: "카카오게임즈", currency: "KRW" },
+  { ticker: "068760.KQ", name: "셀트리온제약", currency: "KRW" },
+  { ticker: "214150.KQ", name: "클래시스", currency: "KRW" },
+  { ticker: "141080.KQ", name: "리가켐바이오", currency: "KRW" },
+  { ticker: "145020.KQ", name: "휴젤", currency: "KRW" },
+  { ticker: "214450.KQ", name: "파마리서치", currency: "KRW" },
+  { ticker: "000250.KQ", name: "삼천당제약", currency: "KRW" },
+  // 추가 국내 인기 주식/ETF
+  { ticker: "005935.KS", name: "삼성전자우", currency: "KRW" },
+  { ticker: "367380.KS", name: "ACE 미국나스닥100", currency: "KRW" },
+  { ticker: "360200.KS", name: "ACE 미국S&P500", currency: "KRW" },
+  { ticker: "402970.KS", name: "ACE 미국배당다우존스", currency: "KRW" },
+  // 추가 미국 인기 배당주
+  { ticker: "O", name: "리얼티인컴 (Realty Income)", currency: "USD" },
+  { ticker: "MAIN", name: "메인스트리트캐피탈 (Main Street Capital)", currency: "USD" },
+  { ticker: "KO", name: "코카콜라 (Coca-Cola)", currency: "USD" },
+  { ticker: "SBUX", name: "스타벅스 (Starbucks)", currency: "USD" }
 ];
+
+const LOCAL_TICKER_ALIASES = {
+  "비트코인": "KRW-BTC", "btc": "KRW-BTC",
+  "이더리움": "KRW-ETH", "eth": "KRW-ETH",
+  "리플": "KRW-XRP", "xrp": "KRW-XRP",
+  "솔라나": "KRW-SOL", "sol": "KRW-SOL",
+  "도지": "KRW-DOGE", "도지코인": "KRW-DOGE", "doge": "KRW-DOGE",
+  "슈드": "SCHD", "제피": "JEPI", "젭큐": "JEPQ", "큐큐큐": "QQQ", "스파이": "SPY", "부": "VOO",
+  "리얼티인컴": "O", "코카콜라": "KO", "스타벅스": "SBUX",
+  "애플": "AAPL", "마소": "MSFT", "마이크로소프트": "MSFT", "엔비디아": "NVDA",
+  "테슬라": "TSLA", "아마존": "AMZN", "구글": "GOOGL", "알파벳": "GOOGL", "메타": "META",
+  "jyp": "035900.KQ", "jypent": "035900.KQ", "sm": "041510.KQ", "에스엠엔터": "041510.KQ"
+};
 
 const $ = (id) => document.getElementById(id);
 
 const DEFAULTS = window.MYHUB_DEFAULT_CONFIG || { url: "", spreadsheetId: "", token: "" };
 let storedCfg = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
-let cfg = storedCfg && storedCfg.url ? storedCfg : { url: DEFAULTS.url, token: DEFAULTS.token || "", fxRate: 1390 };
+let cfg = storedCfg && storedCfg.url ? storedCfg : { url: DEFAULTS.url, token: DEFAULTS.token || "", fxRate: 1390, molitKey: DEFAULTS.molitKey || "" };
+if (!cfg.molitKey && DEFAULTS.molitKey) cfg.molitKey = DEFAULTS.molitKey;
 if (!cfg.fxRate) cfg.fxRate = 1390;
 
 const ISA_TAX_FREE_LIMIT = 2000000;
@@ -153,13 +195,15 @@ const INITIAL_STORE = {
     repayments: []
   },
   dividends: [
-    { id: "v1", account: "일반계좌", name: "SCHD", cycle: "분기 배당", months: "3,6,9,12", monthly: 150000 },
-    { id: "v2", account: "ISA 1", name: "JEPI (국내상장)", cycle: "월 배당", months: "ALL", monthly: 200000 },
-    { id: "v3", account: "IRP", name: "TIGER 미국배당다우존스", cycle: "월 배당", months: "ALL", monthly: 100000 }
+    { id: "va_a1", assetId: "a1", owner: "나", account: "일반계좌", ticker: "360750.KS", name: "TIGER 미국S&P500", cycle: "분기 배당", months: "1,4,7,10", monthly: 35000, yieldPct: 1.4, annualDiv: 0, divCurrency: "KRW" },
+    { id: "va_a2", assetId: "a2", owner: "나", account: "ISA 1", ticker: "360750.KS", name: "TIGER 미국S&P500", cycle: "분기 배당", months: "1,4,7,10", monthly: 28000, yieldPct: 1.4, annualDiv: 0, divCurrency: "KRW" },
+    { id: "va_a3", assetId: "a3", owner: "나", account: "IRP", ticker: "458730.KS", name: "TIGER 미국배당다우존스", cycle: "월 배당", months: "ALL", monthly: 98000, yieldPct: 3.6, annualDiv: 0, divCurrency: "KRW" }
   ]
 };
 
 let store = JSON.parse(localStorage.getItem(STORE_KEY) || "null")
+  || JSON.parse(localStorage.getItem("myhub_local_store_v28") || "null")
+  || JSON.parse(localStorage.getItem("myhub_local_store_v27") || "null")
   || JSON.parse(localStorage.getItem("myhub_local_store_v26") || "null")
   || JSON.parse(localStorage.getItem("myhub_local_store_v25") || "null")
   || JSON.parse(localStorage.getItem("myhub_local_store_v24") || "null")
@@ -187,6 +231,9 @@ store.assets = (store.assets || []).map((a) => ({ ...a, ticker: a.ticker || "" }
 store.dividends = (store.dividends || []).map((v) => ({ ...v, account: v.account || "일반계좌", ticker: v.ticker || "", months: v.months || "ALL" }));
 
 let currency = "KRW", isGridView = false, selectedDivMonth = new Date().getMonth(), divTaxMode = "after";
+let treemapMetric = "pnl"; // pnl | day
+let treemapGroup = "stock"; // stock | row
+let selectedTmKey = "";
 const NET_MODE_KEY = "myhub_net_mode_v1";
 let netMode = localStorage.getItem(NET_MODE_KEY) || "net";
 let ownerFilter = "ALL"; // ALL | 나 | 와이프
@@ -217,8 +264,8 @@ function gasUrl(params) { const sep = cfg.url.includes("?") ? "&" : "?"; const q
 
 // ==================== 시장 지수 2x4 스위스 그리드 + SVG 스파크라인 ====================
 function buildSparkSvg(arr, isUp) {
-  const strokeColor = isUp ? "#059669" : "#ef4444";
-  const fillColor = isUp ? "rgba(5, 150, 105, 0.14)" : "rgba(239, 68, 68, 0.14)";
+  const strokeColor = isUp ? "#2563eb" : "#dc2626";
+  const fillColor = isUp ? "rgba(37, 99, 235, 0.14)" : "rgba(220, 38, 38, 0.14)";
   if (!arr || arr.length < 2) {
     return `<svg class="idx-spark" viewBox="0 0 100 26" preserveAspectRatio="none"><line x1="0" y1="13" x2="100" y2="13" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/></svg>`;
   }
@@ -285,7 +332,7 @@ async function runTickerSearch() {
           $("asset-cur").dispatchEvent(new Event("input"));
         }
         box.classList.add("hidden");
-        showToast(`${picked.ticker} 자동 입력 완료`);
+        updateAssetTickerStatus(); showToast(`${picked.ticker} 자동 입력 완료`);
       };
     });
   };
@@ -315,10 +362,273 @@ $("btn-ticker-search").onclick = runTickerSearch;
 $("asset-ticker-q").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runTickerSearch, 400); };
 
 // ==================== 실시간 현재가 갱신 & 시트 Pull/Push ====================
+// ==================== v29 티커 자동 입력 · .KS/.KQ 자동 판별 ====================
+function getTickerBadgeInfo(ticker, type) {
+  if (type === "현금" || type === "적금·예금") {
+    return { text: "불필요 (현금/적금)", cls: "idle" };
+  }
+  const tk = normTickerSym(ticker);
+  if (!tk) return { text: "저장 시 자동 입력", cls: "idle" };
+  if (tk.startsWith("KRW-")) return { text: "업비트 코인 자동", cls: "coin" };
+  if (tk.endsWith(".KS")) return { text: "코스피 (.KS)", cls: "ks" };
+  if (tk.endsWith(".KQ")) return { text: "코스닥 (.KQ)", cls: "kq" };
+  if (/^\d{6}$/.test(tk)) return { text: "시장 판별 대기 (.KS/.KQ)", cls: "pending" };
+  if (/^[A-Z][A-Z0-9.\-]{0,9}$/.test(tk)) return { text: "미국/글로벌 자동", cls: "us" };
+  return { text: "자동 판별 대기", cls: "pending" };
+}
+
+function updateAssetTickerStatus() {
+  const el = $("asset-ticker-status");
+  if (!el) return;
+  const info = getTickerBadgeInfo($("asset-ticker").value, $("asset-type").value);
+  el.textContent = info.text;
+  el.className = "ticker-status-pill " + info.cls;
+}
+
+function updateDivTickerStatus() {
+  const el = $("div-ticker-status");
+  if (!el) return;
+  const info = getTickerBadgeInfo($("div-ticker").value, "");
+  el.textContent = info.text;
+  el.className = "ticker-status-pill " + info.cls;
+}
+
+function resolveLocalTicker(rawInput) {
+  const s = String(rawInput || "").trim();
+  if (!s) return null;
+  const low = s.toLowerCase();
+  const compact = low.replace(/\s+/g, "");
+  const up = s.toUpperCase();
+
+  // 1) 코인 / 한글 별칭
+  const aliasTk = LOCAL_TICKER_ALIASES[compact] || LOCAL_TICKER_ALIASES[low];
+  if (aliasTk) {
+    const dHit = LOCAL_TICKER_DICT.find((it) => it.ticker === aliasTk);
+    return { ticker: aliasTk, name: (dHit && dHit.name) || s, currency: aliasTk.startsWith("KRW-") ? "KRW" : ((dHit && dHit.currency) || "USD"), source: "alias" };
+  }
+  if (up.startsWith("KRW-")) return { ticker: up, name: s, currency: "KRW", source: "coin" };
+
+  // 2) 이미 .KS / .KQ 접미사가 붙은 정식 한국 코드
+  if (/^\d{6}\.(KS|KQ)$/.test(up)) {
+    const dHit = LOCAL_TICKER_DICT.find((it) => it.ticker === up);
+    return { ticker: up, name: (dHit && dHit.name) || s, currency: "KRW", source: "krx-explicit" };
+  }
+
+  // 3) 내장 사전 정확 매칭 (티커 / 6자리 / 공백 제거 종목명)
+  const exact = LOCAL_TICKER_DICT.find((it) => {
+    const tLow = it.ticker.toLowerCase();
+    const baseLow = tLow.replace(/\.(ks|kq)$/, "");
+    const nCompact = it.name.toLowerCase().replace(/\s+/g, "");
+    const nParenStripped = nCompact.replace(/\(.*?\)/g, "");
+    return tLow === low || baseLow === low || nCompact === compact || (nParenStripped && nParenStripped === compact);
+  });
+  if (exact) return { ticker: exact.ticker, name: exact.name, currency: exact.currency, source: "dict" };
+
+  // 4) 한글 포함 괄호 앞 이름 매칭 (예: "SCHD (Schwab...)" 에서 앞부분만 입력)
+  if (compact.length >= 2) {
+    const partial = LOCAL_TICKER_DICT.find((it) => it.name.toLowerCase().replace(/\s+/g, "").startsWith(compact));
+    if (partial && compact.length >= 3) return { ticker: partial.ticker, name: partial.name, currency: partial.currency, source: "dict-prefix" };
+  }
+
+  // 5) 영문 단독 미국 티커 패턴 (1~5자, 공백 없음, 한글 없음)
+  if (/^[A-Z]{1,5}(\.[A-Z])?$/.test(up) && !/[\u3131-\uD79D]/.test(s)) {
+    return { ticker: up, name: s, currency: "USD", source: "us-pattern" };
+  }
+
+  // 6) 순수 6자리 한국 종목코드 (아직 시장 접미사 미확정 -> 원격 판별 대상)
+  if (/^\d{6}$/.test(up)) {
+    return { ticker: up, name: s, currency: "KRW", needsRemoteSuffix: true, source: "bare6" };
+  }
+
+  return null;
+}
+
+async function resolveTickerRemote(rawQuery) {
+  const q = String(rawQuery || "").trim();
+  if (!q || !cfg.url) return null;
+  try {
+    const res = await fetch(gasUrl({ type: "resolve", q }));
+    const data = await res.json();
+    if (data && data.ok && data.match && (data.match.resolvedTicker || data.match.ticker)) {
+      if (data.fxRate) { cfg.fxRate = Number(data.fxRate); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+      const m = data.match;
+      return {
+        ticker: String(m.resolvedTicker || m.ticker).trim().toUpperCase(),
+        name: m.name || q,
+        price: m.price != null ? Number(m.price) : null,
+        dayChgPct: m.dayChgPct != null ? Number(m.dayChgPct) : null,
+        currency: m.currency || "KRW",
+        marketLabel: m.marketLabel || "",
+        source: m.source || "remote"
+      };
+    }
+  } catch (e) {}
+
+  // 이전 Code.gs(type=resolve 미지원) 호환 폴백 -> type=search 활용
+  try {
+    const res2 = await fetch(gasUrl({ type: "search", q }));
+    const data2 = await res2.json();
+    if (data2 && data2.ok && Array.isArray(data2.results) && data2.results.length) {
+      if (data2.fxRate) { cfg.fxRate = Number(data2.fxRate); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+      const kwNorm = q.toLowerCase().replace(/\s+/g, "");
+      const exact = data2.results.find((r) =>
+        String(r.name || "").toLowerCase().replace(/\s+/g, "") === kwNorm ||
+        String(r.ticker || "").replace(/\.(KS|KQ)$/i, "").toLowerCase() === kwNorm
+      );
+      const pick = exact || data2.results[0];
+      if (pick && pick.ticker) {
+        return {
+          ticker: String(pick.ticker).trim().toUpperCase(),
+          name: pick.name || q,
+          price: pick.price != null ? Number(pick.price) : null,
+          dayChgPct: pick.dayChgPct != null ? Number(pick.dayChgPct) : null,
+          currency: pick.currency || "KRW",
+          source: pick.source || "search-fallback"
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function ensureTickerResolved(rawTicker, rawName, type) {
+  if (type === "현금" || type === "적금·예금") {
+    const explicit = normTickerSym(rawTicker);
+    return explicit ? { ticker: explicit, name: rawName, currency: "KRW" } : null;
+  }
+  const cand = String(rawTicker || "").trim() || String(rawName || "").trim();
+  if (!cand) return null;
+
+  const loc = resolveLocalTicker(rawTicker) || resolveLocalTicker(rawName);
+  // 로컬에서 완전 확정(.KS/.KQ/KRW-/사전 US 티커)되면 즉시 반환
+  if (loc && !loc.needsRemoteSuffix && loc.source !== "us-pattern" && loc.source !== "dict-prefix") {
+    return loc;
+  }
+  // 6자리 코드, 미확정 종목명, 또는 영문 티커 -> 원격 API로 .KS/.KQ 및 정식 티커 확정
+  if (cfg.url) {
+    const remote = await resolveTickerRemote(cand) || (rawName && rawName !== cand ? await resolveTickerRemote(rawName) : null);
+    if (remote && remote.ticker) return remote;
+  }
+  return loc;
+}
+
+function lookupMapTicker(mapObj, rawTicker) {
+  if (!mapObj || !rawTicker) return null;
+  if (mapObj[rawTicker]) return mapObj[rawTicker];
+  const up = normTickerSym(rawTicker);
+  if (mapObj[up]) return mapObj[up];
+  const base = tickerBaseSym(rawTicker);
+  const foundKey = Object.keys(mapObj).find((k) => normTickerSym(k) === up || (base && tickerBaseSym(k) === base));
+  return foundKey ? mapObj[foundKey] : null;
+}
+
+async function resolveMissingTickersOnStore(silent) {
+  let changed = false;
+  const targets = [];
+
+  (store.assets || []).forEach((a) => {
+    if (!a || a.type === "현금" || a.type === "적금·예금") return;
+    const tk = normTickerSym(a.ticker);
+    if (!tk || /^\d{6}$/.test(tk) || /[\u3131-\uD79D]/.test(tk)) {
+      targets.push({ kind: "asset", obj: a });
+    }
+  });
+  (store.dividends || []).forEach((v) => {
+    if (!v) return;
+    const tk = normTickerSym(v.ticker);
+    if (!tk || /^\d{6}$/.test(tk) || /[\u3131-\uD79D]/.test(tk)) {
+      targets.push({ kind: "div", obj: v });
+    }
+  });
+
+  if (!targets.length) return false;
+  if (!silent) showToast(`${targets.length}건 티커(.KS/.KQ) 자동 확인 중...`);
+
+  for (const t of targets) {
+    const obj = t.obj;
+    const res = await ensureTickerResolved(obj.ticker, obj.name, obj.type || "");
+    if (res && res.ticker && normTickerSym(res.ticker) !== normTickerSym(obj.ticker)) {
+      obj.ticker = res.ticker;
+      changed = true;
+    }
+  }
+  if (changed) {
+    syncAssetsToDividends();
+    syncAssetsToDca();
+  }
+  return changed;
+}
+
+let assetNameAutoTimer = null;
+function bindAutoTickerInputs() {
+  const nameEl = $("asset-name"), tkEl = $("asset-ticker"), typeEl = $("asset-type");
+  if (nameEl && tkEl) {
+    nameEl.oninput = () => {
+      const tVal = typeEl ? typeEl.value : "";
+      if (tVal === "현금" || tVal === "적금·예금") { updateAssetTickerStatus(); return; }
+      const loc = resolveLocalTicker(nameEl.value);
+      if (loc && !loc.needsRemoteSuffix && loc.source !== "us-pattern") {
+        tkEl.value = loc.ticker;
+        updateAssetTickerStatus();
+        return;
+      }
+      if (loc && loc.needsRemoteSuffix) {
+        tkEl.value = loc.ticker;
+        updateAssetTickerStatus();
+      }
+      clearTimeout(assetNameAutoTimer);
+      const qVal = nameEl.value.trim();
+      if (qVal.length >= 2 && cfg.url) {
+        assetNameAutoTimer = setTimeout(async () => {
+          if (nameEl.value.trim() !== qVal) return;
+          const r = await resolveTickerRemote(qVal);
+          if (r && r.ticker && nameEl.value.trim() === qVal) {
+            tkEl.value = r.ticker;
+            if (r.price != null && Number($("asset-cur").value || 0) <= 0) {
+              $("asset-cur").value = r.currency === "USD" ? Math.round(r.price * (cfg.fxRate || 1390)) : Math.round(r.price);
+              $("asset-cur").dispatchEvent(new Event("input"));
+            }
+            updateAssetTickerStatus();
+          }
+        }, 550);
+      }
+    };
+    tkEl.oninput = updateAssetTickerStatus;
+    if (typeEl) typeEl.onchange = updateAssetTickerStatus;
+  }
+
+  const dNameEl = $("div-name"), dTkEl = $("div-ticker");
+  let divNameTimer = null;
+  if (dNameEl && dTkEl) {
+    dNameEl.oninput = () => {
+      const loc = resolveLocalTicker(dNameEl.value);
+      if (loc && !loc.needsRemoteSuffix && loc.source !== "us-pattern") {
+        dTkEl.value = loc.ticker;
+        updateDivTickerStatus();
+        return;
+      }
+      clearTimeout(divNameTimer);
+      const qVal = dNameEl.value.trim();
+      if (qVal.length >= 2 && cfg.url) {
+        divNameTimer = setTimeout(async () => {
+          if (dNameEl.value.trim() !== qVal) return;
+          const r = await resolveTickerRemote(qVal);
+          if (r && r.ticker && dNameEl.value.trim() === qVal) {
+            dTkEl.value = r.ticker;
+            updateDivTickerStatus();
+          }
+        }, 550);
+      }
+    };
+    dTkEl.oninput = updateDivTickerStatus;
+  }
+}
+
 async function refreshPrices() {
-  const tickers = [...new Set(store.assets.map((a) => (a.ticker || "").trim()).filter(Boolean))];
-  if (!tickers.length) return showToast("티커가 등록된 종목이 없습니다.");
   if (!cfg.url) return openSettings();
+  await resolveMissingTickersOnStore(true);
+  const tickers = [...new Set((store.assets || []).filter((a) => a.type !== "현금" && a.type !== "적금·예금").map((a) => normTickerSym(a.ticker)).filter(Boolean))];
+  if (!tickers.length) return showToast("시세 조회 대상 종목(주식·ETF·코인)이 없습니다.");
   showToast(`${tickers.length}개 종목 실시간 시세 조회 중...`);
   try {
     const res = await fetch(gasUrl({ type: "prices", tickers: tickers.join(",") }));
@@ -327,23 +637,32 @@ async function refreshPrices() {
     if (data.fxRate) { cfg.fxRate = Number(data.fxRate); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
     let updated = 0;
     store.assets.forEach((a) => {
-      const info = data.prices[a.ticker]; if (!info || !info.price) return;
+      const info = lookupMapTicker(data.prices, a.ticker);
+      if (!info || !info.price) return;
+      if (info.resolvedTicker && normTickerSym(info.resolvedTicker) !== normTickerSym(a.ticker)) {
+        a.ticker = normTickerSym(info.resolvedTicker);
+      }
       const krwCur = info.currency === "USD" ? Math.round(info.price * (cfg.fxRate || 1390)) : Math.round(info.price);
       a.cur = krwCur;
+      if (typeof info.dayChgPct === "number" && !isNaN(info.dayChgPct)) a.dayChgPct = Number(info.dayChgPct.toFixed(2));
       if (a.qty > 0) a.amount = Math.round(a.qty * krwCur);
       if (a.avg > 0) a.pnlPct = Number((((krwCur - a.avg) / a.avg) * 100).toFixed(1));
       updated++;
     });
-    saveStore(); showToast(`${updated}개 종목 현재가 갱신 완료!`);
+    syncAssetsToDividends();
+    syncAssetsToDca();
+    saveStore();
+    showToast(`${updated}개 종목 현재가·배당 갱신 완료!`);
   } catch (e) { showToast("시세 갱신 실패"); }
 }
+
 async function pullFromSheet() {
   if (!cfg.url) return openSettings();
   try {
     const res = await fetch(gasUrl({ type: "pull" }));
     const data = await res.json();
     if (data.fxRate) { cfg.fxRate = Number(data.fxRate); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
-    if (data.ok && data.payload) { store = data.payload; normalizeStore(); syncAssetsToDividends(); saveStore(); showToast("시트 데이터 불러오기 완료!"); }
+    if (data.ok && data.payload) { store = data.payload; normalizeStore(); syncAssetsToDividends(); syncAssetsToDca(); saveStore(); showToast("시트 데이터 불러오기 완료!"); }
     else showToast("시트에 저장된 백업이 없습니다.");
   } catch (e) { showToast("불러오기 실패"); }
 }
@@ -365,26 +684,68 @@ async function pushToSheet(silent) {
 }
 
 // ==================== 보유 종목 -> 배당 자동 연동 & 최신 배당금 조회 ====================
+function normTickerSym(t) {
+  return String(t || "").trim().toUpperCase();
+}
+function tickerBaseSym(t) {
+  return normTickerSym(t).replace(/\.(KS|KQ)$/, "");
+}
+function isSameTicker(t1, t2) {
+  const a = normTickerSym(t1), b = normTickerSym(t2);
+  if (!a || !b) return false;
+  return a === b || tickerBaseSym(a) === tickerBaseSym(b);
+}
+function isAssetDivEligible(a) {
+  return !!(a && a.type !== "현금" && a.type !== "코인" && a.type !== "적금·예금" && getAccountTaxType(a.account) !== "적금·예금");
+}
+
 function syncAssetsToDividends() {
   if (!Array.isArray(store.excludedDivAssetIds)) store.excludedDivAssetIds = [];
-  const eligibleAssets = (store.assets || []).filter(
-    (a) => a && a.type !== "현금" && a.type !== "코인" && a.type !== "적금·예금" && getAccountTaxType(a.account) !== "적금·예금" && !store.excludedDivAssetIds.includes(a.id)
-  );
+  if (!Array.isArray(store.dividends)) store.dividends = [];
+  const assets = store.assets || [];
+  const assetById = new Map(assets.map((a) => [a.id, a]));
   let changed = false;
 
+  // [오류수정 2] 삭제되었거나 비대상(현금·코인·적금·예금)으로 바뀐 자산에 연결된 배당 항목 자동 삭제
+  const beforeDivLen = store.dividends.length;
+  store.dividends = store.dividends.filter((v) => {
+    if (!v.assetId) return true;
+    return isAssetDivEligible(assetById.get(v.assetId));
+  });
+  if (store.dividends.length !== beforeDivLen) changed = true;
+
+  // [오류수정 5] 삭제되었거나 비대상으로 바뀐 자산 ID는 제외 목록에서도 자동 정리
+  const beforeExLen = store.excludedDivAssetIds.length;
+  store.excludedDivAssetIds = store.excludedDivAssetIds.filter((id) => isAssetDivEligible(assetById.get(id)));
+  if (store.excludedDivAssetIds.length !== beforeExLen) changed = true;
+
+  // [오류수정 1] 수동 배당 포함 모든 항목의 owner를 현재 계좌 메타와 일치시킴
+  store.dividends.forEach((v) => {
+    if (v.account && store.accountMeta && store.accountMeta[v.account]) {
+      const accOwner = getAccountOwner(v.account);
+      if (v.owner !== accOwner) { v.owner = accOwner; changed = true; }
+    }
+  });
+
+  const eligibleAssets = assets.filter(
+    (a) => isAssetDivEligible(a) && !store.excludedDivAssetIds.includes(a.id)
+  );
+
   eligibleAssets.forEach((a) => {
+    const accOwner = getAccountOwner(a.account);
     let existing = store.dividends.find((v) => v.assetId === a.id);
     if (!existing) {
-      // 기존 수동/초기 배당 항목 중 계좌+티커 또는 계좌+종목명이 같으면 연결
+      // 기존 미연결 수동 배당 중 계좌 + (티커 또는 종목명) 일치 시 자동 연결
       existing = store.dividends.find(
         (v) =>
           !v.assetId &&
           v.account === a.account &&
-          ((a.ticker && v.ticker && v.ticker.toUpperCase() === a.ticker.toUpperCase()) ||
-            v.name.trim().toLowerCase() === a.name.trim().toLowerCase())
+          ((a.ticker && v.ticker && isSameTicker(v.ticker, a.ticker)) ||
+            String(v.name || "").trim().toLowerCase() === String(a.name || "").trim().toLowerCase())
       );
       if (existing) {
         existing.assetId = a.id;
+        existing.owner = accOwner;
         if (!existing.ticker && a.ticker) existing.ticker = a.ticker;
         changed = true;
       }
@@ -394,25 +755,47 @@ function syncAssetsToDividends() {
       store.dividends.push({
         id: "va_" + a.id,
         assetId: a.id,
+        owner: accOwner,
         account: a.account,
         ticker: a.ticker || "",
         name: a.name,
-        cycle: "배당 갱신 필요",
+        cycle: a.ticker ? "배당 갱신 필요" : "직접 입력",
         months: "ALL",
         monthly: 0,
         yieldPct: 0,
         annualDiv: 0,
-        divCurrency: (a.ticker || "").includes(".K") ? "KRW" : "USD",
+        divCurrency: normTickerSym(a.ticker).includes(".K") ? "KRW" : "USD",
         lastDate: "",
+        exDivDate: "",
+        payDate: "",
         divSource: ""
       });
       changed = true;
     } else {
-      // 보유 종목명/계좌/티커 변경사항 반영
+      // [오류수정 1] 계좌·명의·종목명 변경사항 실시간 반영
       if (existing.account !== a.account) { existing.account = a.account; changed = true; }
+      if (existing.owner !== accOwner) { existing.owner = accOwner; changed = true; }
       if (existing.name !== a.name) { existing.name = a.name; changed = true; }
-      if (a.ticker && existing.ticker !== a.ticker) { existing.ticker = a.ticker; changed = true; }
-      // 이미 조회된 주당 배당금/수익률이 있으면 수량/평가금액 기준으로 월 배당 재계산
+
+      // [오류수정 3] 이미 연결된 자산의 티커가 변경/삭제되면 이전 종목 배당 데이터 초기화
+      const newTk = String(a.ticker || "").trim();
+      const oldTk = String(existing.ticker || "").trim();
+      if (normTickerSym(newTk) !== normTickerSym(oldTk)) {
+        existing.ticker = newTk;
+        existing.cycle = newTk ? "배당 갱신 필요" : "직접 입력";
+        existing.months = "ALL";
+        existing.monthly = 0;
+        existing.yieldPct = 0;
+        existing.annualDiv = 0;
+        existing.divCurrency = normTickerSym(newTk).includes(".K") ? "KRW" : "USD";
+        existing.lastDate = "";
+        existing.exDivDate = "";
+        existing.payDate = "";
+        existing.divSource = "";
+        changed = true;
+      }
+
+      // [오류수정 4] 주당 배당금/시가배당률이 있으면 최신 수량·평가금액 기준으로 월 배당 재계산
       const fx = Number(cfg.fxRate || 1390);
       if (existing.annualDiv > 0 && a.qty > 0) {
         const annualKrw = existing.divCurrency === "USD" ? existing.annualDiv * fx * a.qty : existing.annualDiv * a.qty;
@@ -427,12 +810,52 @@ function syncAssetsToDividends() {
   return changed;
 }
 
+
+function syncAssetsToDca() {
+  if (!Array.isArray(store.dca)) store.dca = [];
+  const assets = store.assets || [];
+  let changed = false;
+  store.dca.forEach((d) => {
+    if (!d) return;
+    if (d.account && store.accountMeta && store.accountMeta[d.account]) {
+      const o = getAccountOwner(d.account);
+      if (d.owner !== o) { d.owner = o; changed = true; }
+    }
+    let linked = d.assetId ? assets.find((a) => a.id === d.assetId) : null;
+    if (!linked) {
+      const title = String(d.stock || d.name || "").trim().toLowerCase();
+      linked = assets.find((a) => a.account === d.account && (
+        (d.ticker && a.ticker && isSameTicker(d.ticker, a.ticker)) ||
+        (title && String(a.name || "").trim().toLowerCase() === title)
+      ));
+      if (linked) { d.assetId = linked.id; changed = true; }
+    }
+    if (linked) {
+      if (d.account !== linked.account) { d.account = linked.account; changed = true; }
+      const o = getAccountOwner(linked.account);
+      if (d.owner !== o) { d.owner = o; changed = true; }
+      if (linked.ticker && normTickerSym(d.ticker) !== normTickerSym(linked.ticker)) { d.ticker = linked.ticker; changed = true; }
+      if (linked.name && (d.stock !== linked.name || d.name !== linked.name)) { d.stock = linked.name; d.name = linked.name; changed = true; }
+    }
+  });
+  return changed;
+}
+
 async function refreshDividends(silent) {
   syncAssetsToDividends();
-  const tickers = [...new Set(store.dividends.map((v) => (v.ticker || "").trim()).filter(Boolean))];
+  if (cfg.url) {
+    await resolveMissingTickersOnStore(true);
+  }
+  const tickers = [...new Set((store.dividends || []).map((v) => normTickerSym(v.ticker)).filter(Boolean))];
   if (!tickers.length) {
     saveStore();
-    if (!silent) showToast("티커가 등록된 배당/보유 종목이 없습니다.");
+    if (!silent) {
+      const exCnt = (store.excludedDivAssetIds || []).length;
+      const eligCnt = (store.assets || []).filter((a) => isAssetDivEligible(a)).length;
+      if (exCnt > 0 && eligCnt > 0) showToast(`제외된 보유 종목 ${exCnt}건이 있습니다. 하단 [복원] 버튼을 눌러 주세요.`);
+      else if (eligCnt === 0) showToast("배당 대상 종목(주식·ETF)이 없습니다. (현금·코인·적금 제외)");
+      else showToast("종목명에서 티커를 자동 판별하지 못했습니다. 자산 수정에서 종목명/6자리 코드를 확인해 주세요.");
+    }
     return;
   }
   if (!cfg.url) {
@@ -444,7 +867,7 @@ async function refreshDividends(silent) {
     const res = await fetch(gasUrl({ type: "dividends", tickers: tickers.join(",") }));
     const data = await res.json();
     if (!data.ok || !data.dividends) {
-      if (!silent) showToast(data.error || "배당 조회 실패 (Apps Script v15 재배포 확인)");
+      if (!silent) showToast(data.error || "배당 조회 실패 (Apps Script 재배포 확인)");
       return;
     }
     if (data.fxRate) { cfg.fxRate = Number(data.fxRate); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
@@ -452,10 +875,17 @@ async function refreshDividends(silent) {
     let updated = 0;
 
     store.dividends.forEach((v) => {
-      const tk = (v.ticker || "").trim();
+      const tk = normTickerSym(v.ticker);
       if (!tk) return;
-      const info = data.dividends[tk];
+      const info = lookupMapTicker(data.dividends, tk);
       if (!info) return;
+
+      const resolved = normTickerSym(info.resolvedTicker || "");
+      const linkedAsset = v.assetId ? store.assets.find((a) => a.id === v.assetId) : null;
+      if (resolved && resolved !== tk) {
+        v.ticker = resolved;
+        if (linkedAsset) linkedAsset.ticker = resolved;
+      }
 
       v.cycle = info.cycle || v.cycle;
       v.months = info.months || "ALL";
@@ -467,7 +897,6 @@ async function refreshDividends(silent) {
       v.payDate = info.payDate || v.payDate || "";
       v.divSource = info.source || "Yahoo";
 
-      const linkedAsset = v.assetId ? store.assets.find((a) => a.id === v.assetId) : null;
       if (linkedAsset) {
         if (linkedAsset.qty > 0 && info.annualDiv > 0) {
           const annualKrw = info.currency === "USD" ? info.annualDiv * fx * linkedAsset.qty : info.annualDiv * linkedAsset.qty;
@@ -481,6 +910,7 @@ async function refreshDividends(silent) {
       updated++;
     });
 
+    syncAssetsToDca();
     saveStore();
     if (!silent) showToast(`${updated}개 종목 최신 배당 현황 반영 완료!`);
   } catch (e) {
@@ -952,6 +1382,10 @@ function normalizeStore() {
       store.accountMeta[acc] = { owner: inferAccountOwner(acc), taxType: inferAccountTaxType(acc) };
     }
   });
+  store.dividends = (store.dividends || []).map((v) => {
+    if (v.account && store.accountMeta[v.account]) return { ...v, owner: getAccountOwner(v.account) };
+    return v;
+  });
   if (!store.v25CoupleMigrated) {
     const ensure = (accName, owner, taxType) => {
       if (!store.accounts.includes(accName)) store.accounts.push(accName);
@@ -1056,8 +1490,11 @@ function renderHome() {
   } else {
     $("hero-asset-breakdown").textContent = `${ownerFilter} 보유 금융자산 ${fmtKRW(t.finAsset)} · 배당 ${fmtKRW(t.monthlyDivAfter)} + 이자 ${fmtKRW(t.monthlyIntAfter)}/월`;
   }
-  $("metric-return-pct").textContent = `${t.totalPct >= 0 ? "+" : ""}${t.totalPct.toFixed(1)}%`;
-  $("metric-profit").textContent = `${t.totalProfit >= 0 ? "+" : ""}${fmtMoney(t.totalProfit)}`;
+  const retEl = $("metric-return-pct"), profEl = $("metric-profit");
+  retEl.textContent = `${t.totalPct >= 0 ? "+" : ""}${t.totalPct.toFixed(1)}%`;
+  retEl.className = `metric-val ${t.totalPct > 0 ? "up" : (t.totalPct < 0 ? "down" : "")}`;
+  profEl.textContent = `${t.totalProfit >= 0 ? "+" : ""}${fmtMoney(t.totalProfit)}`;
+  profEl.className = `metric-val ${t.totalProfit > 0 ? "up" : (t.totalProfit < 0 ? "down" : "")}`;
   $("metric-dividend").textContent = fmtMoney(t.monthlyIncomeAfter);
   $("metric-dca").textContent = t.dailyDcaShares > 0 ? `${fmtMoney(t.dailyDca)} · ${Number(t.dailyDcaShares.toFixed(2))}주` : fmtMoney(t.dailyDca);
   renderIndices();
@@ -1127,6 +1564,257 @@ function getStockCardStyle(name, ticker, type) {
   return `--card-accent:${p.accent};--card-bg:${p.bg};--card-border:${p.border};--card-accent-dark:${p.accentDark};--card-bg-dark:${p.bgDark};--card-border-dark:${p.borderDark};`;
 }
 
+// ==================== v28 정사각형 트리맵 히트맵 엔진 ====================
+function computeSquarifiedTreemap(items, boxX, boxY, boxW, boxH) {
+  const valid = items.filter((it) => Number(it.value || 0) > 0).sort((a, b) => b.value - a.value);
+  const totalVal = valid.reduce((s, it) => s + Number(it.value || 0), 0);
+  if (!valid.length || totalVal <= 0) return [];
+
+  const totalArea = boxW * boxH;
+  const nodes = valid.map((it) => ({ ...it, _area: (it.value / totalVal) * totalArea }));
+  const placed = [];
+
+  const worstRatio = (row, sideLen) => {
+    if (!row.length || sideLen <= 0) return Infinity;
+    let sum = 0, rMax = 0, rMin = Infinity;
+    for (let i = 0; i < row.length; i++) {
+      const a = row[i]._area;
+      sum += a;
+      if (a > rMax) rMax = a;
+      if (a < rMin) rMin = a;
+    }
+    if (sum <= 0 || rMin <= 0) return Infinity;
+    const s2 = sideLen * sideLen;
+    return Math.max((s2 * rMax) / (sum * sum), (sum * sum) / (s2 * rMin));
+  };
+
+  let x = boxX, y = boxY, w = boxW, h = boxH;
+  let idx = 0;
+  let row = [];
+
+  const layoutRow = (r) => {
+    if (!r.length) return;
+    const sum = r.reduce((s, it) => s + it._area, 0);
+    if (w >= h) {
+      const stripW = h > 0 ? Math.min(w, sum / h) : w;
+      let curY = y;
+      r.forEach((it, k) => {
+        const rh = k === r.length - 1 ? Math.max(0, y + h - curY) : (stripW > 0 ? it._area / stripW : 0);
+        placed.push({ ...it, x, y: curY, w: stripW, h: Math.max(0, Math.min(rh, y + h - curY)) });
+        curY += rh;
+      });
+      x += stripW;
+      w = Math.max(0, w - stripW);
+    } else {
+      const stripH = w > 0 ? Math.min(h, sum / w) : h;
+      let curX = x;
+      r.forEach((it, k) => {
+        const rw = k === r.length - 1 ? Math.max(0, x + w - curX) : (stripH > 0 ? it._area / stripH : 0);
+        placed.push({ ...it, x: curX, y, w: Math.max(0, Math.min(rw, x + w - curX)), h: stripH });
+        curX += rw;
+      });
+      y += stripH;
+      h = Math.max(0, h - stripH);
+    }
+  };
+
+  while (idx < nodes.length) {
+    const shortSide = Math.min(w, h);
+    const next = nodes[idx];
+    if (row.length === 0 || worstRatio([...row, next], shortSide) <= worstRatio(row, shortSide)) {
+      row.push(next);
+      idx++;
+    } else {
+      layoutRow(row);
+      row = [];
+    }
+  }
+  layoutRow(row);
+  return placed;
+}
+
+function getHeatmapTileColor(chgPct, isNeutral) {
+  if (isNeutral || chgPct === null || chgPct === undefined || isNaN(chgPct)) return "#64748b";
+  const v = Number(chgPct);
+  if (Math.abs(v) < 0.05) return "#64748b";
+  if (v > 0) {
+    if (v <= 2) return "#2563eb";
+    if (v <= 5) return "#1d4ed8";
+    if (v <= 10) return "#1e40af";
+    return "#1e3a8a";
+  }
+  if (v >= -2) return "#cf4444";
+  if (v >= -5) return "#dc2626";
+  if (v >= -10) return "#b91c1c";
+  return "#991b1b";
+}
+
+function buildTreemapItems(filteredAssets) {
+  const totalAmt = filteredAssets.reduce((s, a) => s + Number(a.amount || 0), 0);
+  if (treemapGroup === "row") {
+    return filteredAssets.map((a) => {
+      const amt = Number(a.amount || 0);
+      const dayVal = typeof a.dayChgPct === "number" && !isNaN(a.dayChgPct) ? a.dayChgPct : null;
+      return {
+        key: "r_" + a.id,
+        name: a.name,
+        ticker: a.ticker || "",
+        type: a.type || "",
+        amount: amt,
+        weight: totalAmt > 0 ? (amt / totalAmt) * 100 : 0,
+        pnlPct: Number(a.pnlPct || 0),
+        dayChgPct: dayVal,
+        rows: [a]
+      };
+    });
+  }
+  // 종목별 합산 (동일 티커 또는 동일 종목명 통합)
+  const map = {};
+  filteredAssets.forEach((a) => {
+    const k = a.ticker ? "tk_" + tickerBaseSym(a.ticker) : "nm_" + String(a.name || "").trim().toLowerCase();
+    if (!map[k]) map[k] = { key: k, name: a.name, ticker: a.ticker || "", type: a.type || "", amount: 0, principal: 0, dayWeightedSum: 0, dayWeightAmt: 0, rows: [] };
+    const g = map[k];
+    const amt = Number(a.amount || 0);
+    const pct = Number(a.pnlPct || 0);
+    const princ = pct === -100 ? amt : amt / (1 + pct / 100);
+    g.amount += amt;
+    g.principal += princ;
+    if (typeof a.dayChgPct === "number" && !isNaN(a.dayChgPct)) {
+      g.dayWeightedSum += a.dayChgPct * amt;
+      g.dayWeightAmt += amt;
+    }
+    g.rows.push(a);
+  });
+  return Object.values(map).map((g) => ({
+    key: g.key,
+    name: g.name,
+    ticker: g.ticker,
+    type: g.type,
+    amount: g.amount,
+    weight: totalAmt > 0 ? (g.amount / totalAmt) * 100 : 0,
+    pnlPct: g.principal > 0 ? ((g.amount - g.principal) / g.principal) * 100 : 0,
+    dayChgPct: g.dayWeightAmt > 0 ? (g.dayWeightedSum / g.dayWeightAmt) : null,
+    rows: g.rows
+  }));
+}
+
+window.setTreemapMetric = (m) => { treemapMetric = m; renderAssets(); };
+window.setTreemapGroup = (g) => { treemapGroup = g; selectedTmKey = ""; renderAssets(); };
+window.selectTreemapTile = (k) => { selectedTmKey = k; renderAssets(); };
+
+function renderAssetsTreemap(container, filteredAssets, totalAmt) {
+  const items = buildTreemapItems(filteredAssets);
+  const placed = computeSquarifiedTreemap(items, 0, 0, 100, 100);
+  if (!placed.length) {
+    container.className = "";
+    container.innerHTML = `<div class="empty-box">표시할 양수 금액 종목이 없습니다.</div>`;
+    return;
+  }
+  if (!selectedTmKey || !placed.some((p) => p.key === selectedTmKey)) {
+    selectedTmKey = placed[0].key;
+  }
+  const hasAnyDay = placed.some((p) => p.dayChgPct !== null && p.dayChgPct !== undefined);
+  const showDay = treemapMetric === "day";
+
+  const tilesHtml = placed.map((t) => {
+    const isCash = t.type === "현금" || t.type === "적금·예금";
+    const chg = showDay ? t.dayChgPct : t.pnlPct;
+    const isNeutral = showDay ? (chg === null) : (isCash && Math.abs(chg || 0) < 0.05);
+    const bg = getHeatmapTileColor(chg, isNeutral);
+    const isSel = t.key === selectedTmKey;
+    const chgTxt = (chg === null || chg === undefined || isNaN(chg))
+      ? "미조회"
+      : `${chg > 0 ? "+" : ""}${chg.toFixed(1)}%`;
+    const wtTxt = t.weight >= 10 ? `${t.weight.toFixed(1)}%` : `${t.weight.toFixed(1)}%`;
+    const safeKey = String(t.key).replace(/'/g, "\\'");
+    const w = t.w, h = t.h;
+    const shortName = t.name.replace(/^TIGER\s+/i, "T.").replace(/^KODEX\s+/i, "K.").replace(/^ACE\s+/i, "A.");
+    let innerHtml = "";
+    if (w >= 27 && h >= 22) {
+      const nSize = w >= 42 && h >= 36 ? "0.84rem" : "0.72rem";
+      const pSize = w >= 42 && h >= 36 ? "0.96rem" : "0.8rem";
+      const cSize = w >= 42 && h >= 36 ? "0.72rem" : "0.64rem";
+      const accTag = t.rows.length > 1 ? ` · ${t.rows.length}계좌` : "";
+      innerHtml =
+        `<div class="tm-t-name" style="font-size:${nSize};">${t.name}</div>` +
+        `<div class="tm-t-pct" style="font-size:${pSize};">${wtTxt}</div>` +
+        `<div class="tm-t-chg" style="font-size:${cSize};">${chgTxt}</div>` +
+        (w >= 34 && h >= 31 ? `<div class="tm-t-amt">${fmtManShort(t.amount)}${accTag}</div>` : "");
+    } else if (w >= 17 && h >= 14) {
+      innerHtml =
+        `<div class="tm-t-name" style="font-size:0.64rem;white-space:nowrap;">${shortName}</div>` +
+        `<div class="tm-t-pct" style="font-size:0.68rem;">${wtTxt}</div>` +
+        `<div class="tm-t-chg" style="font-size:0.56rem;">${chgTxt}</div>`;
+    } else if (w >= 11 && h >= 10) {
+      innerHtml =
+        `<div class="tm-t-pct" style="font-size:0.6rem;margin-top:0;">${t.weight.toFixed(0)}%</div>` +
+        `<div class="tm-t-chg" style="font-size:0.5rem;padding:0 3px;">${chg === null ? "-" : (chg > 0 ? "+" : "") + chg.toFixed(0) + "%"}</div>`;
+    }
+    return `<div class="tm-tile ${isSel ? "selected" : ""} ${w < 28 ? "narrow" : ""}" style="left:${t.x.toFixed(3)}%;top:${t.y.toFixed(3)}%;width:${t.w.toFixed(3)}%;height:${t.h.toFixed(3)}%;" onclick="selectTreemapTile('${safeKey}')" title="${t.name} ${wtTxt} (${chgTxt})">` +
+      `<div class="tm-tile-in" style="background:${bg};">${innerHtml}</div></div>`;
+  }).join("");
+
+  const sel = placed.find((p) => p.key === selectedTmKey) || placed[0];
+  const selChg = showDay ? sel.dayChgPct : sel.pnlPct;
+  const selPnlCls = sel.pnlPct > 0 ? "up" : (sel.pnlPct < 0 ? "down" : "");
+  const selDayCls = sel.dayChgPct === null ? "" : (sel.dayChgPct > 0 ? "up" : (sel.dayChgPct < 0 ? "down" : ""));
+  const selDayTxt = sel.dayChgPct === null ? "시세↻ 필요" : `${sel.dayChgPct > 0 ? "+" : ""}${sel.dayChgPct.toFixed(2)}%`;
+
+  const subRowsHtml = sel.rows.map((a) => {
+    const o = getItemOwner(a);
+    return `<div class="tm-sub-row">` +
+      `<div class="tm-sub-info">${getOwnerBadgeHtml(o)}<span class="acc-badge">${a.account.replace(/^와이프 · /, "")}</span>${fmtMoney(a.amount)} (${a.pnlPct >= 0 ? "+" : ""}${Number(a.pnlPct || 0).toFixed(1)}%)</div>` +
+      `<span class="row-btns"><button class="btn-edit" onclick="editAsset('${a.id}')">수정</button><button class="btn-del" onclick="deleteAsset('${a.id}')">삭제</button></span>` +
+      `</div>`;
+  }).join("");
+
+  const tinyItems = placed.filter((p) => p.w < 17 || p.h < 14);
+  const tinyHtml = tinyItems.length
+    ? `<div class="tm-tiny-list">${tinyItems.map((t) => {
+        const chg = showDay ? t.dayChgPct : t.pnlPct;
+        const bg = getHeatmapTileColor(chg, showDay ? chg === null : (t.type === "현금" && Math.abs(chg || 0) < 0.05));
+        const safeKey = String(t.key).replace(/'/g, "\\'");
+        return `<button type="button" class="tm-tiny-chip ${t.key === selectedTmKey ? "active" : ""}" onclick="selectTreemapTile('${safeKey}')"><i class="tm-tiny-dot" style="background:${bg};"></i>${t.name} ${t.weight.toFixed(1)}%</button>`;
+      }).join("")}</div>`
+    : "";
+
+  const dayHintHtml = (showDay && !hasAnyDay)
+    ? `<div class="tm-day-hint">일간 등락률 데이터가 아직 없습니다. 상단 [시세↻]를 누르면 전일 대비 시세 변동이 반영됩니다. (Code.gs v28 재배포 권장)</div>`
+    : "";
+
+  container.className = "asset-treemap-wrap";
+  container.innerHTML =
+    `<div class="tm-toolbar">` +
+    `<div class="tm-seg">` +
+    `<button type="button" class="tm-seg-btn ${treemapMetric === "pnl" ? "active" : ""}" onclick="setTreemapMetric('pnl')">수익률</button>` +
+    `<button type="button" class="tm-seg-btn ${treemapMetric === "day" ? "active" : ""}" onclick="setTreemapMetric('day')">일간등락</button>` +
+    `</div>` +
+    `<div class="tm-seg">` +
+    `<button type="button" class="tm-seg-btn ${treemapGroup === "stock" ? "active" : ""}" onclick="setTreemapGroup('stock')">종목별</button>` +
+    `<button type="button" class="tm-seg-btn ${treemapGroup === "row" ? "active" : ""}" onclick="setTreemapGroup('row')">계좌별</button>` +
+    `</div>` +
+    `</div>` +
+    `<div class="tm-square-card">` +
+    `<div class="tm-square"><div class="tm-canvas">${tilesHtml}</div></div>` +
+    `<div class="tm-legend"><span>-10%↓</span><div class="tm-legend-bar">` +
+    `<i style="background:#991b1b"></i><i style="background:#b91c1c"></i><i style="background:#dc2626"></i><i style="background:#cf4444"></i>` +
+    `<i style="background:#64748b"></i>` +
+    `<i style="background:#2563eb"></i><i style="background:#1d4ed8"></i><i style="background:#1e40af"></i><i style="background:#1e3a8a"></i>` +
+    `</div><span>+10%↑</span></div>` +
+    `${dayHintHtml}` +
+    `</div>` +
+    `${tinyHtml}` +
+    `<div class="tm-detail">` +
+    `<div class="tm-detail-top"><div class="tm-detail-name">${sel.name}${sel.ticker ? ` <span style="font-size:0.7rem;color:var(--text-muted);font-weight:700;">${sel.ticker}</span>` : ""}</div><div class="tm-detail-weight">비중 ${sel.weight.toFixed(1)}%</div></div>` +
+    `<div class="tm-detail-metrics">` +
+    `<div><div class="tm-detail-lbl">평가 금액</div><div class="tm-detail-val">${fmtEok(sel.amount)}</div></div>` +
+    `<div><div class="tm-detail-lbl">수익률</div><div class="tm-detail-val ${selPnlCls}">${sel.pnlPct >= 0 ? "+" : ""}${sel.pnlPct.toFixed(1)}%</div></div>` +
+    `<div><div class="tm-detail-lbl">일간 등락</div><div class="tm-detail-val ${selDayCls}">${selDayTxt}</div></div>` +
+    `</div>` +
+    `${subRowsHtml}` +
+    `</div>`;
+}
+
 function renderAssets() {
   renderTypeTabs("asset-type-tabs", assetFilterType, (t) => { assetFilterType = t; assetFilterAccount = "ALL"; renderAssets(); });
   renderAccountTabs("asset-account-tabs", assetFilterAccount, assetFilterType, (acc) => { assetFilterAccount = acc; renderAssets(); });
@@ -1167,23 +1855,86 @@ function renderAssets() {
   $("asset-alloc-box").innerHTML = `<div style="font-size:0.72rem;font-weight:800;color:var(--text-muted);">카테고리 비중</div><div class="alloc-bar">${Object.entries(cm).map(([k, v]) => `<div style="width:${fs ? (v / fs) * 100 : 0}%;background:${ALLOC_COLORS[k] || "#64748b"};"></div>`).join("")}</div><div class="alloc-legend">${Object.entries(cm).map(([k, v]) => `<span><i class="alloc-dot" style="background:${ALLOC_COLORS[k] || "#64748b"}"></i>${k} ${fs ? Math.round((v / fs) * 100) : 0}%</span>`).join("") || "데이터 없음"}</div>`;
   const w = $("asset-list");
   if (!f.length) { w.className = ""; w.innerHTML = `<div class="empty-box">조건에 맞는 종목이 없습니다.</div>`; return; }
+
+  // 그리드 모드: 1:1 정사각형 트리맵 히트맵으로 표시!
+  if (isGridView) {
+    renderAssetsTreemap(w, f, fs);
+    return;
+  }
+
   const nc = {}; store.assets.forEach((a) => { nc[a.name] = (nc[a.name] || 0) + 1; });
-  w.className = isGridView ? "asset-grid" : "";
+  w.className = "";
   w.innerHTML = f.map((a) => {
     const o = getItemOwner(a);
-    return `<div class="dca-card stock-themed" style="${getStockCardStyle(a.name, a.ticker, a.type)}"><div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${a.name}</div><div class="dca-sub">${getOwnerBadgeHtml(o)}<span class="acc-badge">${a.account.replace(/^와이프 · /, "")}</span>${a.type}${a.ticker ? ` · ${a.ticker}` : ""}${nc[a.name] > 1 ? ` · 분산 ${nc[a.name]}계좌` : ""}</div></div></div><div class="asset-val-row"><div class="asset-amount">${fmtMoney(a.amount)}</div><div class="pnl-pill ${a.pnlPct >= 0 ? "up" : "down"}">${a.pnlPct >= 0 ? "+" : ""}${Number(a.pnlPct).toFixed(1)}%</div></div><div class="dca-foot"><span class="foot-meta">${a.qty > 0 ? `${a.qty}주 · 평단 ${fmtKRW(a.avg)}` : (a.ticker || a.account)}</span><span class="row-btns"><button class="btn-edit" onclick="editAsset('${a.id}')">수정</button><button class="btn-del" onclick="deleteAsset('${a.id}')">삭제</button></span></div></div>`;
+    const dayBadge = (typeof a.dayChgPct === "number" && !isNaN(a.dayChgPct))
+      ? ` · 일간 ${a.dayChgPct > 0 ? "+" : ""}${a.dayChgPct.toFixed(1)}%`
+      : "";
+    return `<div class="dca-card stock-themed" style="${getStockCardStyle(a.name, a.ticker, a.type)}"><div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${a.name}</div><div class="dca-sub">${getOwnerBadgeHtml(o)}<span class="acc-badge">${a.account.replace(/^와이프 · /, "")}</span>${a.type}${a.ticker ? ` · ${a.ticker}` : ""}${nc[a.name] > 1 ? ` · 분산 ${nc[a.name]}계좌` : ""}</div></div></div><div class="asset-val-row"><div class="asset-amount">${fmtMoney(a.amount)}</div><div class="pnl-pill ${a.pnlPct >= 0 ? "up" : "down"}">${a.pnlPct >= 0 ? "+" : ""}${Number(a.pnlPct).toFixed(1)}%</div></div><div class="dca-foot"><span class="foot-meta">${a.qty > 0 ? `${a.qty}주 · 평단 ${fmtKRW(a.avg)}` : (a.ticker || a.account)}${dayBadge}</span><span class="row-btns"><button class="btn-edit" onclick="editAsset('${a.id}')">수정</button><button class="btn-del" onclick="deleteAsset('${a.id}')">삭제</button></span></div></div>`;
   }).join("");
 }
 $("asset-search").oninput=renderAssets; $("asset-sort").onchange=renderAssets;
 ["asset-qty","asset-avg","asset-cur"].forEach(id=>{$(id).oninput=()=>{const q=Number($("asset-qty").value||0),av=Number($("asset-avg").value||0),cu=Number($("asset-cur").value||0);if(q>0&&cu>0)$("asset-amount").value=Math.round(q*cu);if(av>0&&cu>0)$("asset-pnl").value=(((cu-av)/av)*100).toFixed(1);};});
-window.editAsset=(id)=>{const a=store.assets.find(x=>x.id===id);if(!a)return;populateAccountSelects();$("asset-modal-title").textContent="보유 종목 수정";$("asset-edit-id").value=a.id;$("asset-account").value=a.account;$("asset-ticker").value=a.ticker||"";$("asset-name").value=a.name;$("asset-type").value=a.type;$("asset-qty").value=a.qty||"";$("asset-avg").value=a.avg||"";$("asset-cur").value=a.cur||"";$("asset-amount").value=a.amount;$("asset-pnl").value=a.pnlPct;$("ticker-results").classList.add("hidden");$("asset-modal").classList.remove("hidden");};
-window.deleteAsset=(id)=>{if(confirm("삭제하시겠습니까?")){store.assets=store.assets.filter(a=>a.id!==id);store.dividends=store.dividends.filter(v=>v.assetId!==id);saveStore();}};
+window.editAsset=(id)=>{const a=store.assets.find(x=>x.id===id);if(!a)return;populateAccountSelects();$("asset-modal-title").textContent="보유 종목 수정";$("asset-edit-id").value=a.id;$("asset-account").value=a.account;$("asset-ticker").value=a.ticker||"";$("asset-name").value=a.name;$("asset-type").value=a.type;$("asset-qty").value=a.qty||"";$("asset-avg").value=a.avg||"";$("asset-cur").value=a.cur||"";$("asset-amount").value=a.amount;$("asset-pnl").value=a.pnlPct;updateAssetTickerStatus();$("ticker-results").classList.add("hidden");$("asset-modal").classList.remove("hidden");};
+window.deleteAsset=(id)=>{if(confirm("자산과 연결된 배당 항목을 함께 삭제하시겠습니까?")){store.assets=store.assets.filter(a=>a.id!==id);store.dividends=store.dividends.filter(v=>v.assetId!==id);store.excludedDivAssetIds=(store.excludedDivAssetIds||[]).filter(x=>x!==id);saveStore();}};
 
-function populateDcaStockList() {
-  const dl = $("dca-stock-list");
-  if (!dl) return;
-  const names = [...new Set((store.assets || []).map((a) => a.name).filter(Boolean))];
-  dl.innerHTML = names.map((n) => `<option value="${n}"></option>`).join("");
+function populateDcaStockList(selectedAssetId) {
+  const sel = $("dca-asset-pick");
+  const chips = $("dca-stock-chips");
+  const curAcc = ($("dca-account") && $("dca-account").value) || "";
+  const assets = (store.assets || []).filter((a) => a && a.type !== "현금" && a.type !== "적금·예금");
+
+  const mine = assets.filter((a) => a.account === curAcc);
+  const others = assets.filter((a) => a.account !== curAcc);
+
+  if (sel) {
+    let opts = `<option value="">— 보유 종목 선택 또는 아래 직접 입력 —</option>`;
+    if (mine.length) {
+      opts += `<optgroup label="내 계좌 보유 종목 (${curAcc})">` +
+        mine.map((a) => `<option value="${a.id}">${a.name}${a.ticker ? ` (${a.ticker})` : ""}</option>`).join("") +
+        `</optgroup>`;
+    }
+    if (others.length) {
+      opts += `<optgroup label="다른 계좌 보유 종목 (선택 시 계좌 자동 전환)">` +
+        others.map((a) => `<option value="${a.id}">[${getItemOwner(a)}·${a.account.replace(/^와이프 · /, "")}] ${a.name}</option>`).join("") +
+        `</optgroup>`;
+    }
+    sel.innerHTML = opts;
+    sel.value = selectedAssetId && assets.some((a) => a.id === selectedAssetId) ? selectedAssetId : "";
+    sel.onchange = () => {
+      const picked = assets.find((a) => a.id === sel.value);
+      if (!picked) { $("dca-asset-id").value = ""; $("dca-ticker").value = ""; return; }
+      $("dca-account").value = picked.account;
+      $("dca-stock").value = picked.name;
+      $("dca-asset-id").value = picked.id;
+      $("dca-ticker").value = picked.ticker || "";
+      populateDcaStockList(picked.id);
+    };
+  }
+
+  if (chips) {
+    const ordered = [...mine, ...others.slice(0, 6)].slice(0, 8);
+    if (!ordered.length) {
+      chips.innerHTML = "";
+    } else {
+      chips.innerHTML = ordered.map((a) => {
+        const isMine = a.account === curAcc;
+        const isAct = a.id === selectedAssetId;
+        const tag = isMine ? "" : `${a.account.replace(/^와이프 · /, "")} · `;
+        return `<button type="button" class="dca-chip ${isAct ? "active" : ""}" data-dca-aid="${a.id}">${tag}${a.name}</button>`;
+      }).join("");
+      chips.querySelectorAll("[data-dca-aid]").forEach((btn) => {
+        btn.onclick = () => {
+          const picked = assets.find((a) => a.id === btn.dataset.dcaAid);
+          if (!picked) return;
+          $("dca-account").value = picked.account;
+          $("dca-stock").value = picked.name;
+          $("dca-asset-id").value = picked.id;
+          $("dca-ticker").value = picked.ticker || "";
+          populateDcaStockList(picked.id);
+        };
+      });
+    }
+  }
 }
 function updateDcaModeLabels() {
   const isShares = $("dca-mode").value === "shares";
@@ -1217,7 +1968,7 @@ function renderDca() {
     const totalTxt = isShares ? `${Number(Number(d.total || 0).toFixed(4))}주` : fmtKRW(d.total);
     const dailyTxt = isShares ? `${Number(Number(d.daily || 0).toFixed(4))}주` : fmtKRW(d.daily);
     const modeBadge = isShares ? `<span class="acc-badge" style="background:#fef3c7;color:#92400e;">일정 주</span>` : `<span class="acc-badge">일정 금액</span>`;
-    const linkedA = (store.assets || []).find((a) => a.name === title);
+    const linkedA = (d.assetId ? (store.assets || []).find((a) => a.id === d.assetId) : null) || (store.assets || []).find((a) => a.account === d.account && a.name === title) || (store.assets || []).find((a) => a.name === title);
     const dcaStyle = getStockCardStyle(title, linkedA ? linkedA.ticker : "", linkedA ? linkedA.type : "");
     return `<div class="dca-card stock-themed ${d.active ? '' : 'paused'}" id="card-${d.id}" style="${dcaStyle}">` +
       `<div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${title}</div>` +
@@ -1232,7 +1983,26 @@ function renderDca() {
       `<div class="dca-detail">• 방식: <b>${isShares ? "일정 주 (수량)" : "일정 금액 (원)"}</b> · 목표(${d.months}개월): ${isShares ? `${Number(target.toFixed(2))}주` : fmtKRW(Math.round(target))}</div></div>`;
   }).join("");
 }
-window.editDca=(id)=>{const d=store.dca.find(x=>x.id===id);if(!d)return;populateAccountSelects();populateDcaStockList();$("dca-modal-title").textContent="자동 적립 수정";$("dca-edit-id").value=d.id;$("dca-account").value=d.account;$("dca-stock").value=d.stock||d.name||"";$("dca-mode").value=d.mode||"amount";updateDcaModeLabels();$("dca-schedule").value=d.schedule;$("dca-daily").value=d.daily;$("dca-total").value=d.total;$("dca-months").value=d.months;$("dca-modal").classList.remove("hidden");};
+window.editDca=(id)=>{
+  const d=store.dca.find(x=>x.id===id);
+  if(!d)return;
+  populateAccountSelects();
+  $("dca-modal-title").textContent="자동 적립 수정";
+  $("dca-edit-id").value=d.id;
+  $("dca-account").value=d.account;
+  $("dca-asset-id").value=d.assetId||"";
+  $("dca-ticker").value=d.ticker||"";
+  $("dca-stock").value=d.stock||d.name||"";
+  $("dca-account").onchange=()=>populateDcaStockList($("dca-asset-id").value);
+  populateDcaStockList(d.assetId||"");
+  $("dca-mode").value=d.mode||"amount";
+  updateDcaModeLabels();
+  $("dca-schedule").value=d.schedule;
+  $("dca-daily").value=d.daily;
+  $("dca-total").value=d.total;
+  $("dca-months").value=d.months;
+  $("dca-modal").classList.remove("hidden");
+};
 window.toggleDca=(id,c)=>{const it=store.dca.find(d=>d.id===id);if(it){it.active=c;saveStore();}};
 window.deleteDca=(id)=>{if(confirm("삭제하시겠습니까?")){store.dca=store.dca.filter(d=>d.id!==id);saveStore();}};
 
@@ -1243,6 +2013,34 @@ function getMaturityDday(dateStr) {
   if (isNaN(d)) return "";
   return d <= 0 ? `<span class="nowrap-dday">만기 도래</span> <span class="nowrap-date">(${dateStr})</span>` : `<span class="nowrap-dday">만기 D-${d}</span> <span class="nowrap-date">(${dateStr})</span>`;
 }
+
+function renderExcludedDivBox() {
+  const box = $("div-excluded-box");
+  if (!box) return;
+  const exIds = Array.isArray(store.excludedDivAssetIds) ? store.excludedDivAssetIds : [];
+  const exAssets = exIds.map((id) => (store.assets || []).find((a) => a.id === id)).filter((a) => a && isAssetDivEligible(a));
+  if (!exAssets.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="div-excluded-box">` +
+    `<div class="div-ex-head"><span>배당 연동에서 제외된 보유 종목 (${exAssets.length}건)</span>` +
+    `<button type="button" class="btn-restore" onclick="restoreAllExcludedDivs()">전체 복원</button></div>` +
+    exAssets.map((a) => `<div class="div-ex-item"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getOwnerBadgeHtml(getItemOwner(a))}${a.name} <span style="color:var(--text-muted);font-weight:600;">(${a.account.replace(/^와이프 · /, "")})</span></span><button type="button" class="btn-restore" onclick="restoreExcludedDiv('${a.id}')">복원</button></div>`).join("") +
+    `</div>`;
+}
+window.restoreExcludedDiv = (assetId) => {
+  store.excludedDivAssetIds = (store.excludedDivAssetIds || []).filter((id) => id !== assetId);
+  syncAssetsToDividends();
+  saveStore();
+  const a = (store.assets || []).find((x) => x.id === assetId);
+  if (a && a.ticker) refreshDividends(true);
+  showToast("배당 연동 목록에 다시 추가되었습니다.");
+};
+window.restoreAllExcludedDivs = () => {
+  store.excludedDivAssetIds = [];
+  syncAssetsToDividends();
+  saveStore();
+  refreshDividends(true);
+  showToast("제외된 보유 종목을 모두 배당 목록에 복원했습니다.");
+};
 
 function renderDividends() {
   renderTypeTabs("div-type-tabs", divFilterType, (t) => { divFilterType = t; divFilterAccount = "ALL"; renderDividends(); });
@@ -1328,7 +2126,7 @@ function renderDividends() {
         `<div class="dca-metrics">` +
         `<div><div class="dca-m-label">연 세전 이자</div><div class="dca-m-val">${fmtKRW(s.annualPre)}</div></div>` +
         `<div><div class="dca-m-label">세금</div><div class="dca-m-val" style="color:var(--danger);">-${fmtKRW(s.annualTax)}</div></div>` +
-        `<div><div class="dca-m-label">연 세후 이자</div><div class="dca-m-val" style="color:#059669;">${fmtKRW(s.annualAfter)}</div></div>` +
+        `<div><div class="dca-m-label">연 세후 이자</div><div class="dca-m-val txt-up">${fmtKRW(s.annualAfter)}</div></div>` +
         `</div>` +
         `<div class="dca-foot"><span class="foot-toggle" onclick="document.getElementById('sav-${s.id}').classList.toggle('open')">${s.taxableInFin ? "종합과세 합산됨" : "종합과세 제외"} · 상세 ▾</span>` +
         `<span class="row-btns"><button class="btn-edit" onclick="editSaving('${s.id}')">수정</button><button class="btn-del" onclick="deleteSaving('${s.id}')">삭제</button></span></div>` +
@@ -1338,13 +2136,51 @@ function renderDividends() {
 
   // 배당 종목 목록
   const l = $("div-list");
+  renderExcludedDivBox();
   if (!f.length) { l.innerHTML = `<div class="empty-box">등록된 배당 없음</div>`; return; }
   l.innerHTML = f.map((v) => {
     const sh = divPre > 0 ? Math.round((v.monthlyPre / divPre) * 100) : 0;
-    return `<div class="dca-card stock-themed" id="div-${v.id}" style="${getStockCardStyle(v.name, v.ticker, "")}"><div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${v.name}</div><div class="dca-sub">${getOwnerBadgeHtml(v.owner)}<span class="acc-badge">${v.account.replace(/^와이프 · /, "")}</span>${v.cycle} (${v.months})${v.yieldPct > 0 ? ` · 연 ${v.yieldPct}%` : ""}</div>${(v.exDivDate || v.payDate) ? `<div class="dca-sub" style="margin-top:3px;color:var(--emerald);font-weight:700;"><span class="nowrap-date">배당락일 ${v.exDivDate || "미정"}</span> · <span class="nowrap-date">배당일 ${v.payDate || "미정"}</span></div>` : ""}</div></div><div class="dca-metrics"><div><div class="dca-m-label">세전(월)</div><div class="dca-m-val">${fmtKRW(v.monthlyPre)}</div></div><div><div class="dca-m-label">세금</div><div class="dca-m-val" style="color:var(--danger);">-${fmtKRW(v.monthlyTax)}</div></div><div><div class="dca-m-label">세후(월)</div><div class="dca-m-val" style="color:#059669;">${fmtKRW(v.monthlyAfter)}</div></div></div><div class="progress-track"><div class="progress-fill" style="width:${sh}%;"></div></div><div class="dca-foot"><span class="foot-toggle" onclick="document.getElementById('div-${v.id}').classList.toggle('open')">적용 세율 안내 ▾</span><span class="row-btns"><button class="btn-edit" onclick="editDividend('${v.id}')">수정</button><button class="btn-del" onclick="deleteDividend('${v.id}')">삭제</button></span></div><div class="dca-detail">• <b>${v.taxNote}</b>${v.yieldPct > 0 ? `<br/>• 연 배당수익률 <b>${v.yieldPct}%</b> · 주당 연 ${v.divCurrency === "USD" ? "$" : "₩"}${Number(v.annualDiv || 0).toLocaleString()} (${v.divSource || "자동"})` : ""}${v.lastDate ? `<br/>• 최근 배당 기준일: <span class="nowrap-date">${v.lastDate}</span>` : ""}</div></div>`;
+    return `<div class="dca-card stock-themed" id="div-${v.id}" style="${getStockCardStyle(v.name, v.ticker, "")}"><div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${v.name}</div><div class="dca-sub">${getOwnerBadgeHtml(v.owner)}<span class="acc-badge">${v.account.replace(/^와이프 · /, "")}</span><span class="div-link-badge ${v.assetId ? "linked" : "manual"}">${v.assetId ? "자산연동" : "수동입력"}</span>${v.cycle} (${v.months})${v.yieldPct > 0 ? ` · 연 ${v.yieldPct}%` : ""}</div>${(v.exDivDate || v.payDate) ? `<div class="dca-sub" style="margin-top:3px;color:var(--emerald);font-weight:700;"><span class="nowrap-date">배당락일 ${v.exDivDate || "미정"}</span> · <span class="nowrap-date">배당일 ${v.payDate || "미정"}</span></div>` : ""}</div></div><div class="dca-metrics"><div><div class="dca-m-label">세전(월)</div><div class="dca-m-val">${fmtKRW(v.monthlyPre)}</div></div><div><div class="dca-m-label">세금</div><div class="dca-m-val" style="color:var(--danger);">-${fmtKRW(v.monthlyTax)}</div></div><div><div class="dca-m-label">세후(월)</div><div class="dca-m-val txt-up">${fmtKRW(v.monthlyAfter)}</div></div></div><div class="progress-track"><div class="progress-fill" style="width:${sh}%;"></div></div><div class="dca-foot"><span class="foot-toggle" onclick="document.getElementById('div-${v.id}').classList.toggle('open')">적용 세율 안내 ▾</span><span class="row-btns"><button class="btn-edit" onclick="editDividend('${v.id}')">수정</button><button class="btn-del" onclick="deleteDividend('${v.id}')">삭제</button></span></div><div class="dca-detail">• <b>${v.taxNote}</b>${v.yieldPct > 0 ? `<br/>• 연 배당수익률 <b>${v.yieldPct}%</b> · 주당 연 ${v.divCurrency === "USD" ? "$" : "₩"}${Number(v.annualDiv || 0).toLocaleString()} (${v.divSource || "자동"})` : ""}${v.lastDate ? `<br/>• 최근 배당 기준일: <span class="nowrap-date">${v.lastDate}</span>` : ""}</div></div>`;
   }).join("");
 }
-$("btn-tax-after").onclick=()=>{divTaxMode="after";renderDividends();};$("btn-tax-before").onclick=()=>{divTaxMode="before";renderDividends();};window.selectDivMonth=(i)=>{selectedDivMonth=i;renderDividends();};window.editDividend=(id)=>{const v=store.dividends.find(x=>x.id===id);if(!v)return;populateAccountSelects();$("div-modal-title").textContent="배당 수정";$("div-edit-id").value=v.id;$("div-account").value=v.account;$("div-ticker").value=v.ticker||"";$("div-name").value=v.name;$("div-cycle").value=v.cycle;$("div-months").value=v.months||"ALL";$("div-monthly").value=v.monthly;$("div-exdate").value=v.exDivDate||"";$("div-paydate").value=v.payDate||"";$("div-modal").classList.remove("hidden");};window.deleteDividend=(id)=>{if(confirm("삭제하시겠습니까?")){const target=store.dividends.find(v=>v.id===id);if(target&&target.assetId&&!store.excludedDivAssetIds.includes(target.assetId))store.excludedDivAssetIds.push(target.assetId);store.dividends=store.dividends.filter(v=>v.id!==id);saveStore();}};
+$("btn-tax-after").onclick=()=>{divTaxMode="after";renderDividends();};$("btn-tax-before").onclick=()=>{divTaxMode="before";renderDividends();};window.selectDivMonth=(i)=>{selectedDivMonth=i;renderDividends();};window.editDividend=(id)=>{
+  const v=store.dividends.find(x=>x.id===id);
+  if(!v)return;
+  populateAccountSelects();
+  $("div-modal-title").textContent="배당 수정";
+  $("div-edit-id").value=v.id;
+  $("div-account").value=v.account;
+  $("div-ticker").value=v.ticker||"";
+  $("div-name").value=v.name;
+  $("div-cycle").value=v.cycle;
+  $("div-months").value=v.months||"ALL";
+  $("div-monthly").value=v.monthly;
+  $("div-exdate").value=v.exDivDate||"";
+  $("div-paydate").value=v.payDate||"";
+  const noteEl=$("div-link-note");
+  updateDivTickerStatus();
+  if(noteEl){
+    if(v.assetId){
+      noteEl.classList.remove("hidden");
+      noteEl.textContent="자산 탭에 연동된 배당 항목입니다. 계좌·종목명·티커를 자산과 다르게 바꾸면 수동 입력 항목으로 분리됩니다.";
+    }else{
+      noteEl.classList.remove("hidden");
+      noteEl.textContent="수동 입력 항목입니다. 같은 계좌의 보유 자산과 티커 또는 종목명이 같으면 저장 시 자동 연동됩니다.";
+    }
+  }
+  $("div-modal").classList.remove("hidden");
+};
+window.deleteDividend=(id)=>{
+  const target=store.dividends.find(v=>v.id===id);
+  if(!target)return;
+  const msg=target.assetId
+    ? `'${target.name}'은(는) 자산 탭과 연동된 항목입니다.\n배당 목록에서만 제외할까요? (하단 '복원' 버튼으로 언제든 되살릴 수 있습니다)`
+    : `'${target.name}' 배당 항목을 삭제하시겠습니까?`;
+  if(!confirm(msg))return;
+  if(target.assetId&&!store.excludedDivAssetIds.includes(target.assetId))store.excludedDivAssetIds.push(target.assetId);
+  store.dividends=store.dividends.filter(v=>v.id!==id);
+  saveStore();
+};
 
 
 // ==================== v25 적금 · 예금 · CMA 이자 CRUD ====================
@@ -1473,7 +2309,19 @@ $("btn-save-saving").onclick = () => {
   showToast(`[${obj.owner}] '${obj.name}' 이자 항목이 저장되었습니다.`);
 };
 
-function openRebalModal(){const t=store.assets.reduce((s,a)=>s+Number(a.amount||0),0),cs=["미국ETF","국내주식","배당주","코인","적금·예금","현금"],cm={};store.assets.forEach(a=>{cm[a.type]=(cm[a.type]||0)+Number(a.amount||0);});$("rebal-body").innerHTML=cs.map(c=>{const tw=Number(store.targetWeights[c]||0),cv=cm[c]||0,d=Math.round((t*tw/100)-cv);return `<div class="info-item" style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;"><b>${c}</b><span style="font-size:0.74rem;">현재 ${t?(cv/t*100).toFixed(1):0}% · 목표 <input class="tw-input" data-cat="${c}" type="number" value="${tw}" style="width:46px;padding:2px 4px;border:1px solid var(--border);"/>%</span></div><div class="info-sub">${d>=0?`<b style="color:#059669;">+${fmtKRW(d)} 매수</b>`:`<b style="color:var(--danger);">${fmtKRW(d)} 매도</b>`}</div></div>`;}).join("");$("rebal-modal").classList.remove("hidden");}
+function openRebalModal(){
+  const scoped=ownerFilter==="ALL"?(store.assets||[]):(store.assets||[]).filter(a=>getItemOwner(a)===ownerFilter);
+  const t=scoped.reduce((s,a)=>s+Number(a.amount||0),0);
+  const cs=["미국ETF","국내주식","배당주","코인","적금·예금","현금"];
+  const cm={};
+  scoped.forEach(a=>{cm[a.type]=(cm[a.type]||0)+Number(a.amount||0);});
+  const scopeLbl=ownerFilter==="ALL"?"부부 통합":ownerFilter;
+  $("rebal-body").innerHTML=`<div class="info-item highlight" style="margin-bottom:8px;"><div class="info-sub"><b>${scopeLbl}</b> 기준 금융자산 합계: <b>${fmtKRW(t)}</b></div></div>`+cs.map(c=>{
+    const tw=Number(store.targetWeights[c]||0),cv=cm[c]||0,d=Math.round((t*tw/100)-cv);
+    return `<div class="info-item" style="margin-bottom:8px;"><div class="modal-flex-row"><b class="mf-left">${c}</b><span class="mf-right" style="font-size:0.74rem;">현재 ${t?(cv/t*100).toFixed(1):0}% · 목표 <input class="tw-input" data-cat="${c}" type="number" value="${tw}" style="width:46px;padding:2px 4px;border:1px solid var(--border);"/>%</span></div><div class="info-sub">${d>=0?`<b class="txt-up">+${fmtKRW(d)} 매수</b>`:`<b class="txt-down">${fmtKRW(d)} 매도</b>`}</div></div>`;
+  }).join("");
+  $("rebal-modal").classList.remove("hidden");
+}
 $("q-rebal").onclick=openRebalModal;$("btn-save-rebal").onclick=()=>{document.querySelectorAll(".tw-input").forEach(i=>{store.targetWeights[i.dataset.cat]=Number(i.value||0);});saveStore();openRebalModal();showToast("저장 완료");};
 function getAccountTaxTag(accName) {
   const t = getAccountTaxType(accName);
@@ -1504,7 +2352,12 @@ window.toggleAccountOwner = (accName) => {
   const m = getAccountMeta(accName);
   const nextOwner = m.owner === "나" ? "와이프" : "나";
   store.accountMeta[accName] = { ...m, owner: nextOwner };
+  (store.assets || []).forEach((a) => { if (a.account === accName) a.owner = nextOwner; });
+  (store.dca || []).forEach((d) => { if (d.account === accName) d.owner = nextOwner; });
+  (store.dividends || []).forEach((v) => { if (v.account === accName) v.owner = nextOwner; });
   (store.savings || []).forEach((s) => { if (s.account === accName) s.owner = nextOwner; });
+  syncAssetsToDividends();
+  syncAssetsToDca();
   saveStore();
   renderAccountsManageList();
   showToast(`'${accName}' 명의가 [${nextOwner}](으)로 변경되었습니다.`);
@@ -1556,9 +2409,29 @@ window.deleteAccount = (n) => {
   showToast(`'${n}' 계좌가 삭제되었습니다.`);
 };
 const openGoalModal=()=>{$("input-goal-name").value=store.goalName||"은퇴 자금 목표";$("input-goal-target").value=store.goalTarget||200000000;$("goal-modal").classList.remove("hidden");};
-$("q-goal").onclick=openGoalModal;$("btn-goal-detail").onclick=()=>{const{totalAsset,totalPct,monthlyDivAfter,monthlyDca}=calcTotals(),tg=Number(store.goalTarget||0),mc=monthlyDivAfter+monthlyDca,ar=Math.max(0,Math.min(30,totalPct)),mr=Math.pow(1+ar/100,1/12)-1;let mW=0;if(totalAsset<tg){let b=totalAsset;mW=null;for(let m=1;m<=600;m++){b=b*(1+mr)+mc;if(b>=tg){mW=m;break;}}}const d=new Date();if(mW)d.setMonth(d.getMonth()+mW);$("gd-title").textContent=`${store.goalName} · 달성 예측`;$("goal-detail-body").innerHTML=`<div class="info-list"><div class="info-item highlight"><div class="info-title">예상 달성 시점</div><div class="info-big">${mW===0?"달성 완료":(mW?`${mW}개월 후 · ${d.getFullYear()}년 ${d.getMonth()+1}월`:"50년 이상")}</div><div class="info-sub">연 ${ar.toFixed(1)}% · 월 유입 ${fmtKRW(mc)} 가정</div></div></div>`;$("goal-detail-modal").classList.remove("hidden");};
+$("q-goal").onclick=openGoalModal;$("btn-goal-detail").onclick=()=>{
+  const allT=calcTotals("ALL");
+  const curVal=allT.netWorth;
+  const tg=Number(store.goalTarget||0);
+  const mc=allT.monthlyIncomeAfter+allT.monthlyDca;
+  const ar=Math.max(0,Math.min(30,allT.totalPct));
+  const mr=Math.pow(1+ar/100,1/12)-1;
+  let mW=0;
+  if(curVal<tg){let b=curVal;mW=null;for(let m=1;m<=600;m++){b=b*(1+mr)+mc;if(b>=tg){mW=m;break;}}}
+  const d=new Date();if(mW)d.setMonth(d.getMonth()+mW);
+  $("gd-title").textContent=`${store.goalName} · 달성 예측`;
+  $("goal-detail-body").innerHTML=`<div class="info-list"><div class="info-item highlight"><div class="info-title">예상 달성 시점 (부부 순자산 기준)</div><div class="info-big">${mW===0?"달성 완료":(mW?`${mW}개월 후 · ${d.getFullYear()}년 ${d.getMonth()+1}월`:"50년 이상")}</div><div class="info-sub">현재 순자산 ${fmtKRW(curVal)} / 목표 ${fmtKRW(tg)}<br/>연 ${ar.toFixed(1)}% · 월 배당·이자+적립 ${fmtKRW(mc)} 가정</div></div></div>`;
+  $("goal-detail-modal").classList.remove("hidden");
+};
 $("btn-gd-edit").onclick=()=>{$("goal-detail-modal").classList.add("hidden");openGoalModal();};$("btn-save-goal").onclick=()=>{const v=Number($("input-goal-target").value||0);if(v<=0)return;store.goalName=$("input-goal-name").value.trim()||"은퇴 자금 목표";store.goalTarget=v;$("goal-modal").classList.add("hidden");saveStore();};
-$("q-returns").onclick=()=>{const{totalAsset,totalProfit,principalSum,totalPct}=calcTotals();$("returns-body").innerHTML=`<div class="info-list"><div class="info-item"><div class="info-sub">원금 ${fmtKRW(principalSum)} · 평가 ${fmtKRW(totalAsset)}<br/>손익 <b style="color:#059669;">${fmtKRW(totalProfit)} (${totalPct.toFixed(1)}%)</b></div></div>${store.assets.map(a=>`<div class="info-item"><div style="display:flex;justify-content:space-between;"><b>${a.name}</b><b>${a.pnlPct}%</b></div><div class="info-sub">${a.account} · ${fmtKRW(a.amount)}</div></div>`).join("")}</div>`;$("returns-modal").classList.remove("hidden");};
+$("q-returns").onclick=()=>{
+  const{totalAsset,totalProfit,principalSum,totalPct}=calcTotals();
+  const scoped=ownerFilter==="ALL"?(store.assets||[]):(store.assets||[]).filter(a=>getItemOwner(a)===ownerFilter);
+  const scopeLbl=ownerFilter==="ALL"?"부부 통합":ownerFilter;
+  const pCls=totalProfit>0?"txt-up":(totalProfit<0?"txt-down":"");
+  $("returns-body").innerHTML=`<div class="info-list"><div class="info-item highlight"><div class="info-sub"><b>${scopeLbl}</b> · 원금 ${fmtKRW(principalSum)} · 평가 ${fmtKRW(totalAsset)}<br/>손익 <b class="${pCls}">${totalProfit>=0?"+":""}${fmtKRW(totalProfit)} (${totalPct>=0?"+":""}${totalPct.toFixed(1)}%)</b></div></div>${scoped.map(a=>{const pc=Number(a.pnlPct||0);const c=pc>0?"txt-up":(pc<0?"txt-down":"");return `<div class="info-item"><div class="modal-flex-row"><b class="mf-left">${a.name}</b><b class="mf-right ${c}">${pc>=0?"+":""}${pc.toFixed(1)}%</b></div><div class="info-sub">${getOwnerBadgeHtml(getItemOwner(a))}${a.account.replace(/^와이프 · /,"")} · ${fmtKRW(a.amount)}</div></div>`;}).join("")}</div>`;
+  $("returns-modal").classList.remove("hidden");
+};
 async function fetchMailSummary() {
   if (!cfg.url) return openSettings();
   const box = $("mail-summary-body");
@@ -1575,22 +2448,216 @@ async function fetchMailSummary() {
 $("q-mail").onclick = () => { $("mail-modal").classList.remove("hidden"); fetchMailSummary(); };
 $("btn-mail-sync").onclick = fetchMailSummary;
 $("q-limits").onclick=openLimitsModal;$("btn-open-sheet-link").onclick=()=>window.open(`https://docs.google.com/spreadsheets/d/${DEFAULTS.spreadsheetId}/edit`,"_blank");$("btn-sheet-sync").onclick=syncNow;
-const openAssetModal=()=>{populateAccountSelects();$("asset-modal-title").textContent="보유 종목 추가";$("asset-edit-id").value="";["asset-ticker-q","asset-ticker","asset-name","asset-qty","asset-avg","asset-cur","asset-amount","asset-pnl"].forEach(id=>$(id).value="");$("ticker-results").classList.add("hidden");$("asset-modal").classList.remove("hidden");};
+const openAssetModal=()=>{
+  populateAccountSelects();
+  const defAccs=getFilteredAccounts(ownerFilter,assetFilterType);
+  const initAcc=assetFilterAccount!=="ALL"&&store.accounts.includes(assetFilterAccount)?assetFilterAccount:(defAccs[0]||store.accounts[0]||"일반계좌");
+  if(initAcc)$("asset-account").value=initAcc;
+  $("asset-modal-title").textContent="보유 종목 추가";
+  $("asset-edit-id").value="";
+  ["asset-ticker-q","asset-ticker","asset-name","asset-qty","asset-avg","asset-cur","asset-amount","asset-pnl"].forEach(id=>$(id).value="");
+  $("ticker-results").classList.add("hidden");
+  updateAssetTickerStatus();
+  $("asset-modal").classList.remove("hidden");
+};
 $("btn-add-asset").onclick=openAssetModal;$("btn-add-asset-2").onclick=openAssetModal;$("btn-close-asset").onclick=()=>$("asset-modal").classList.add("hidden");
-$("btn-save-asset").onclick=()=>{const id=$("asset-edit-id").value,o={id:id||"a"+Date.now(),account:$("asset-account").value,ticker:$("asset-ticker").value.trim(),name:$("asset-name").value.trim(),type:$("asset-type").value,qty:Number($("asset-qty").value||0),avg:Number($("asset-avg").value||0),cur:Number($("asset-cur").value||0),amount:Number($("asset-amount").value||0),pnlPct:Number($("asset-pnl").value||0)};if(!o.name||o.amount<=0)return showToast("종목명과 평가 금액 입력");if(id){const i=store.assets.findIndex(x=>x.id===id);if(i>-1)store.assets[i]=o;}else store.assets.unshift(o);$("asset-modal").classList.add("hidden");syncAssetsToDividends();saveStore();if(o.ticker)refreshDividends(true);};
-$("dca-mode").onchange=updateDcaModeLabels;$("btn-add-dca").onclick=()=>{populateAccountSelects();populateDcaStockList();$("dca-modal-title").textContent="자동 적립 추가";$("dca-edit-id").value="";$("dca-mode").value="amount";updateDcaModeLabels();["dca-stock","dca-daily","dca-total"].forEach(id=>$(id).value="");$("dca-modal").classList.remove("hidden");};$("btn-close-dca").onclick=()=>$("dca-modal").classList.add("hidden");
-$("btn-save-dca").onclick=()=>{const id=$("dca-edit-id").value,mode=$("dca-mode").value||"amount",stock=$("dca-stock").value.trim(),o={id:id||"d"+Date.now(),account:$("dca-account").value,stock:stock,name:stock,mode:mode,schedule:$("dca-schedule").value.trim()||"매일 오전 8시",daily:Number($("dca-daily").value||0),total:Number($("dca-total").value||0),months:Number($("dca-months").value||12),active:true};if(!o.stock||o.daily<=0)return showToast("종목명과 1회 적립 수량/금액을 입력하세요");if(id){const i=store.dca.findIndex(x=>x.id===id);if(i>-1){o.active=store.dca[i].active;store.dca[i]=o;}}else store.dca.unshift(o);$("dca-modal").classList.add("hidden");saveStore();};
-$("btn-add-div").onclick=()=>{populateAccountSelects();$("div-modal-title").textContent="배당 종목 추가";$("div-edit-id").value="";$("div-ticker").value="";$("div-name").value="";$("div-months").value="ALL";$("div-monthly").value="";$("div-exdate").value="";$("div-paydate").value="";$("div-modal").classList.remove("hidden");};$("btn-close-div").onclick=()=>$("div-modal").classList.add("hidden");
-$("btn-save-div").onclick=()=>{const id=$("div-edit-id").value,prev=id?store.dividends.find(x=>x.id===id):null,o={...(prev||{}),id:id||"v"+Date.now(),owner:getAccountOwner($("div-account").value),account:$("div-account").value,ticker:$("div-ticker").value.trim(),name:$("div-name").value.trim(),cycle:$("div-cycle").value.trim()||"월 배당",months:$("div-months").value.trim()||"ALL",monthly:Number($("div-monthly").value||0),exDivDate:$("div-exdate").value||"",payDate:$("div-paydate").value||""};if(!o.name)return showToast("종목명을 입력하세요");if(id){const i=store.dividends.findIndex(x=>x.id===id);if(i>-1)store.dividends[i]=o;}else store.dividends.unshift(o);$("div-modal").classList.add("hidden");saveStore();};
+$("btn-save-asset").onclick=async()=>{
+  const saveBtn=$("btn-save-asset");
+  if(saveBtn&&saveBtn.dataset.busy==="1")return;
+  const id=$("asset-edit-id").value;
+  const prev=id?store.assets.find(x=>x.id===id):null;
+  const type=$("asset-type").value;
+  const rawName=$("asset-name").value.trim();
+  const rawQ=$("asset-ticker-q").value.trim();
+  const rawTk=$("asset-ticker").value.trim();
+  const name=rawName||rawQ;
+  const amount=Number($("asset-amount").value||0);
+  if(!name||amount<=0)return showToast("종목명과 평가 금액 입력");
+
+  if(saveBtn){saveBtn.dataset.busy="1";saveBtn.disabled=true;}
+  try {
+  let finalTicker=normTickerSym(rawTk);
+  let resolvedInfo=null;
+  if(type!=="현금"&&type!=="적금·예금"){
+    const needAuto=!finalTicker||/^\d{6}$/.test(finalTicker)||/[\u3131-\uD79D]/.test(finalTicker);
+    if(needAuto){
+      if(cfg.url)showToast("티커(.KS/.KQ) 자동 확인 중...");
+      resolvedInfo=await ensureTickerResolved(rawTk||rawQ,name,type);
+      if(resolvedInfo&&resolvedInfo.ticker){
+        finalTicker=normTickerSym(resolvedInfo.ticker);
+        $("asset-ticker").value=finalTicker;
+        updateAssetTickerStatus();
+      }
+    }
+  }
+
+  let curVal=Number($("asset-cur").value||0);
+  let qtyVal=Number($("asset-qty").value||0);
+  let avgVal=Number($("asset-avg").value||0);
+  let pnlVal=Number($("asset-pnl").value||0);
+  let dayChgVal=undefined;
+  if(resolvedInfo&&resolvedInfo.price!=null&&resolvedInfo.price>0){
+    const krwP=resolvedInfo.currency==="USD"?Math.round(resolvedInfo.price*(cfg.fxRate||1390)):Math.round(resolvedInfo.price);
+    if(curVal<=0){ curVal=krwP; }
+    if(resolvedInfo.dayChgPct!=null&&!isNaN(resolvedInfo.dayChgPct)) dayChgVal=Number(resolvedInfo.dayChgPct.toFixed(2));
+  }
+  const sameTk=prev&&isSameTicker(prev.ticker,finalTicker);
+  const o={
+    ...(prev||{}),
+    id:id||"a"+Date.now(),
+    owner:getAccountOwner($("asset-account").value),
+    account:$("asset-account").value,
+    ticker:finalTicker,
+    name:name,
+    type:type,
+    qty:qtyVal,
+    avg:avgVal,
+    cur:curVal,
+    amount:amount,
+    pnlPct:pnlVal,
+    dayChgPct:dayChgVal!==undefined?dayChgVal:(sameTk?prev.dayChgPct:undefined)
+  };
+  const prevEligible=prev?isAssetDivEligible(prev):false;
+  const nextEligible=isAssetDivEligible(o);
+  if(id){const i=store.assets.findIndex(x=>x.id===id);if(i>-1)store.assets[i]=o;}
+  else store.assets.unshift(o);
+  $("asset-modal").classList.add("hidden");
+  syncAssetsToDividends();
+  syncAssetsToDca();
+  saveStore();
+  if(prev&&prevEligible&&!nextEligible){
+    showToast(`'${o.name}' 배당 연동이 자동 해제(삭제)되었습니다.`);
+  }else if(nextEligible&&o.ticker&&(!prev||!sameTk||!prevEligible)){
+    showToast(`티커 [${o.ticker}] 자동 입력 · 배당 조회 중...`);
+    refreshDividends(true);
+  }else if(nextEligible&&!o.ticker){
+    showToast(`'${o.name}' 저장됨 (원격 조회 실패 · 온라인 시 자동 재확인)`);
+  }
+  } finally {
+    if(saveBtn){saveBtn.dataset.busy="0";saveBtn.disabled=false;}
+  }
+};
+$("dca-mode").onchange=updateDcaModeLabels;
+$("btn-add-dca").onclick=()=>{
+  populateAccountSelects();
+  const defAccs=getFilteredAccounts(ownerFilter,dcaFilterType);
+  const initAcc=dcaFilterAccount!=="ALL"&&store.accounts.includes(dcaFilterAccount)?dcaFilterAccount:(defAccs[0]||store.accounts[0]||"일반계좌");
+  if(initAcc)$("dca-account").value=initAcc;
+  $("dca-account").onchange=()=>populateDcaStockList("");
+  $("dca-asset-id").value="";
+  $("dca-ticker").value="";
+  populateDcaStockList("");
+  $("dca-modal-title").textContent="자동 적립 추가";
+  $("dca-edit-id").value="";
+  $("dca-mode").value="amount";
+  updateDcaModeLabels();
+  ["dca-stock","dca-daily","dca-total"].forEach(id=>$(id).value="");
+  $("dca-modal").classList.remove("hidden");
+};$("btn-close-dca").onclick=()=>$("dca-modal").classList.add("hidden");
+$("btn-save-dca").onclick=()=>{
+  const id=$("dca-edit-id").value;
+  const mode=$("dca-mode").value||"amount";
+  const acc=$("dca-account").value;
+  const stock=$("dca-stock").value.trim();
+  const daily=Number($("dca-daily").value||0);
+  if(!stock||daily<=0)return showToast("종목명과 1회 적립 수량/금액을 입력하세요");
+  let assetId=$("dca-asset-id").value||"";
+  let ticker=$("dca-ticker").value||"";
+  if(assetId){
+    const la=(store.assets||[]).find(a=>a.id===assetId);
+    if(!la||la.account!==acc||la.name.trim().toLowerCase()!==stock.toLowerCase()){ assetId=""; ticker=""; }
+  }
+  if(!assetId){
+    const match=(store.assets||[]).find(a=>a.account===acc&&(a.name.trim().toLowerCase()===stock.toLowerCase()||(ticker&&a.ticker&&isSameTicker(a.ticker,ticker))));
+    if(match){ assetId=match.id; ticker=match.ticker||ticker; }
+  }
+  const o={
+    id:id||"d"+Date.now(),
+    owner:getAccountOwner(acc),
+    account:acc,
+    assetId:assetId||undefined,
+    ticker:ticker||"",
+    stock:stock,
+    name:stock,
+    mode:mode,
+    schedule:$("dca-schedule").value.trim()||"매일 오전 8시",
+    daily:daily,
+    total:Number($("dca-total").value||0),
+    months:Number($("dca-months").value||12),
+    active:true
+  };
+  if(!o.assetId)delete o.assetId;
+  if(id){const i=store.dca.findIndex(x=>x.id===id);if(i>-1){o.active=store.dca[i].active;store.dca[i]=o;}}
+  else store.dca.unshift(o);
+  $("dca-modal").classList.add("hidden");
+  saveStore();
+};
+$("btn-add-div").onclick=()=>{populateAccountSelects();$("div-modal-title").textContent="배당 종목 추가";$("div-edit-id").value="";$("div-ticker").value="";$("div-name").value="";$("div-months").value="ALL";$("div-monthly").value="";$("div-exdate").value="";$("div-paydate").value="";updateDivTickerStatus();const nEl=$("div-link-note");if(nEl){nEl.classList.remove("hidden");nEl.textContent="종목명만 입력해도 티커(.KS/.KQ)가 자동 입력되며, 보유 자산과 같으면 자동 연동됩니다.";}$("div-modal").classList.remove("hidden");};$("btn-close-div").onclick=()=>$("div-modal").classList.add("hidden");
+$("btn-save-div").onclick=async()=>{
+  const id=$("div-edit-id").value;
+  const prev=id?store.dividends.find(x=>x.id===id):null;
+  const acc=$("div-account").value;
+  let ticker=normTickerSym($("div-ticker").value.trim());
+  const name=$("div-name").value.trim();
+  if(!name)return showToast("종목명을 입력하세요");
+
+  const needAuto=!ticker||/^\d{6}$/.test(ticker)||/[\u3131-\uD79D]/.test(ticker);
+  if(needAuto){
+    const r=await ensureTickerResolved(ticker,name,"배당주");
+    if(r&&r.ticker){
+      ticker=normTickerSym(r.ticker);
+      $("div-ticker").value=ticker;
+      updateDivTickerStatus();
+    }
+  }
+
+  // 계좌·티커·종목명으로 일치하는 배당 대상 보유 자산 자동 매칭
+  const matchAsset=(store.assets||[]).find(a=>isAssetDivEligible(a)&&a.account===acc&&((ticker&&a.ticker&&isSameTicker(a.ticker,ticker))||String(a.name||"").trim().toLowerCase()===name.toLowerCase()));
+  let linkedId=prev?prev.assetId:undefined;
+  let detachedNote="";
+  if(prev&&prev.assetId){
+    const linkedAsset=(store.assets||[]).find(a=>a.id===prev.assetId);
+    const stillMatches=linkedAsset&&isAssetDivEligible(linkedAsset)&&linkedAsset.account===acc&&String(linkedAsset.name||"").trim().toLowerCase()===name.toLowerCase()&&((!ticker&&!linkedAsset.ticker)||isSameTicker(linkedAsset.ticker,ticker));
+    if(!stillMatches){
+      linkedId=matchAsset?matchAsset.id:undefined;
+      if(!linkedId)detachedNote=" (수동 항목으로 분리됨)";
+    }
+  }else if(matchAsset){
+    linkedId=matchAsset.id;
+    store.excludedDivAssetIds=(store.excludedDivAssetIds||[]).filter(x=>x!==matchAsset.id);
+  }
+
+  const o={
+    ...(prev||{}),
+    id:id||"v"+Date.now(),
+    assetId:linkedId,
+    owner:getAccountOwner(acc),
+    account:acc,
+    ticker:ticker,
+    name:name,
+    cycle:$("div-cycle").value.trim()||"월 배당",
+    months:$("div-months").value.trim()||"ALL",
+    monthly:Number($("div-monthly").value||0),
+    exDivDate:$("div-exdate").value||"",
+    payDate:$("div-paydate").value||""
+  };
+  if(!o.assetId)delete o.assetId;
+  if(id){const i=store.dividends.findIndex(x=>x.id===id);if(i>-1)store.dividends[i]=o;}
+  else store.dividends.unshift(o);
+  $("div-modal").classList.add("hidden");
+  saveStore();
+  if(detachedNote)showToast("배당 수정 완료"+detachedNote);
+  else if(linkedId&&(!prev||prev.assetId!==linkedId))showToast("보유 자산과 자동 연동되었습니다.");
+};
 function openSettings(){$("input-url").value=cfg.url||"";$("input-token").value=cfg.token||"";$("input-fx").value=cfg.fxRate||1390;$("input-molit-key").value=cfg.molitKey||"";$("settings-modal").classList.remove("hidden");}
 $("btn-open-settings").onclick=openSettings;$("btn-close-cfg").onclick=()=>$("settings-modal").classList.add("hidden");
 $("btn-save-cfg").onclick=()=>{cfg={url:$("input-url").value.trim(),token:$("input-token").value.trim(),fxRate:Number($("input-fx").value||1390),molitKey:$("input-molit-key").value.trim()};localStorage.setItem(CFG_KEY,JSON.stringify(cfg));$("settings-modal").classList.add("hidden");renderAll();showToast("저장 완료");};
 $("btn-test-conn").onclick=pullFromSheet;$("btn-push-conn").onclick=()=>pushToSheet(false);
 $("btn-export-json").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(store,null,2)],{type:"application/json"}));a.download=`myhub-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();};
-$("btn-import-json").onclick=()=>$("file-import-json").click();$("file-import-json").onchange=(e)=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{store=JSON.parse(r.result);normalizeStore();syncAssetsToDividends();saveStore();showToast("복원 완료");}catch{showToast("잘못된 파일");}};r.readAsText(f);};
-$("btn-reset-data").onclick=()=>{if(confirm("초기화하시겠습니까?")){store=JSON.parse(JSON.stringify(INITIAL_STORE));normalizeStore();syncAssetsToDividends();saveStore();}};
+$("btn-import-json").onclick=()=>$("file-import-json").click();$("file-import-json").onchange=(e)=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{store=JSON.parse(r.result);normalizeStore();syncAssetsToDividends();syncAssetsToDca();saveStore();showToast("복원 완료");}catch{showToast("잘못된 파일");}};r.readAsText(f);};
+$("btn-reset-data").onclick=()=>{if(confirm("초기화하시겠습니까?")){ownerFilter="ALL";assetFilterType="ALL";dcaFilterType="ALL";divFilterType="ALL";assetFilterAccount="ALL";dcaFilterAccount="ALL";divFilterAccount="ALL";selectedTmKey="";store=JSON.parse(JSON.stringify(INITIAL_STORE));normalizeStore();syncAssetsToDividends();syncAssetsToDca();saveStore();}};
 document.querySelectorAll(".nav-btn[data-tab]").forEach((b)=>b.onclick=()=>switchTab(b.dataset.tab));document.querySelectorAll("[data-go]").forEach((b)=>b.onclick=()=>switchTab(b.dataset.go));
-$("btn-net-mode").onclick=()=>{const order=["net","gross","fin"];netMode=order[(order.indexOf(netMode)+1)%order.length];localStorage.setItem(NET_MODE_KEY,netMode);renderHome();};$("btn-home-go-re").onclick=()=>switchTab("realestate");$("btn-home-go-div").onclick=()=>switchTab("dividends");window.openRepaymentModalFromHome=()=>{switchTab("realestate");$("btn-add-repayment").click();};$("btn-currency").onclick=()=>{currency=currency==="KRW"?"USD":"KRW";$("btn-currency").textContent=currency;renderAll();};$("btn-toggle-view").onclick=()=>{isGridView=!isGridView;$("btn-toggle-view").textContent=isGridView?"리스트":"그리드";renderAssets();};
+$("btn-net-mode").onclick=()=>{if(ownerFilter!=="ALL"){showToast("순자산/총자산 전환은 [부부 통합] 화면에서 지원됩니다.");return;}const order=["net","gross","fin"];netMode=order[(order.indexOf(netMode)+1)%order.length];localStorage.setItem(NET_MODE_KEY,netMode);renderHome();};$("btn-home-go-re").onclick=()=>switchTab("realestate");$("btn-home-go-div").onclick=()=>switchTab("dividends");window.openRepaymentModalFromHome=()=>{switchTab("realestate");$("btn-add-repayment").click();};$("btn-currency").onclick=()=>{currency=currency==="KRW"?"USD":"KRW";$("btn-currency").textContent=currency;renderAll();};$("btn-toggle-view").onclick=()=>{isGridView=!isGridView;$("btn-toggle-view").textContent=isGridView?"리스트":"그리드";renderAssets();};
 $("btn-sync").onclick=syncNow;$("btn-run-sync-2").onclick=syncNow;$("btn-refresh-indices").onclick=refreshIndices;$("btn-refresh-prices").onclick=refreshPrices;$("btn-prices-assets").onclick=refreshPrices;$("btn-refresh-dividends").onclick=()=>refreshDividends(false);$("btn-notif").onclick=()=>showToast("오늘 자동 적립 정상 실행됨");
 
 
@@ -1784,7 +2851,9 @@ function renderRealEstate() {
   $("re-net-equity").textContent = fmtMoney(netEquity);
   $("re-ltv-badge").textContent = `LTV ${ltv.toFixed(1)}%`;
   $("re-summary-line").textContent = `보유 시세 ${fmtKRW(totalCur)} · 주담대 잔액 -${fmtKRW(remain)}`;
-  $("re-pnl-line").textContent = `매입가 대비 평가 손익 ${pnl >= 0 ? "+" : ""}${fmtKRW(pnl)} (${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%)`;
+  const rePnlEl = $("re-pnl-line");
+  rePnlEl.textContent = `매입가 대비 평가 손익 ${pnl >= 0 ? "+" : ""}${fmtKRW(pnl)} (${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%)`;
+  rePnlEl.className = `div-hero-sub ${pnl > 0 ? "re-pnl-up" : (pnl < 0 ? "re-pnl-down" : "")}`;
   const autoEl = $("re-auto-badge");
   if (autoEl) autoEl.textContent = `자동 갱신: 하루 1회 · 최근 ${re.lastAutoRefreshDate || "미조회"}`;
   $("apt-count").textContent = `${apts.length}채`;
@@ -1814,7 +2883,7 @@ function renderRealEstate() {
         `<div class="dca-metrics">` +
         `<div><div class="dca-m-label">구매가</div><div class="dca-m-val">${fmtEok(buy)}</div></div>` +
         `<div><div class="dca-m-label">최근 실거래가</div><div class="dca-m-val">${fmtEok(cur)}</div></div>` +
-        `<div><div class="dca-m-label">평가 손익</div><div class="dca-m-val" style="color:${diff >= 0 ? '#059669' : 'var(--danger)'};">${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%</div></div>` +
+        `<div><div class="dca-m-label">평가 손익</div><div class="dca-m-val" style="color:${diff > 0 ? '#2563eb' : (diff < 0 ? '#dc2626' : 'var(--text)')};">${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%</div></div>` +
         `</div>` +
         `<div class="dca-foot">` +
         `<span class="foot-toggle" onclick="document.getElementById('apt-${ap.id}').classList.toggle('open')">최근 거래내역 ▾</span>` +
@@ -1872,7 +2941,7 @@ function renderRealEstate() {
         `<div class="dca-metrics">` +
         `<div><div class="dca-m-label">고정 원금</div><div class="dca-m-val">${fmtKRW(pr)}</div></div>` +
         `<div><div class="dca-m-label">이번 달 이자</div><div class="dca-m-val" style="color:var(--danger);">${fmtKRW(it)}</div></div>` +
-        `<div><div class="dca-m-label">월 총 상환액</div><div class="dca-m-val" style="color:#059669;">${fmtKRW(tot)}</div></div>` +
+        `<div><div class="dca-m-label">월 총 상환액</div><div class="dca-m-val" style="color:var(--text);">${fmtKRW(tot)}</div></div>` +
         `</div>` +
         `<div class="dca-foot">` +
         `<span class="foot-meta">이자 비중 ${tot > 0 ? Math.round((it / tot) * 100) : 0}%</span>` +
@@ -1890,7 +2959,7 @@ async function fetchAptPriceApi(name, region, lawdCd, area) {
     region: region || "",
     lawdCd: lawdCd || "",
     area: area || "",
-    apiKey: cfg.molitKey || ""
+    apiKey: cfg.molitKey || DEFAULTS.molitKey || ""
   }));
   return await res.json();
 }
@@ -2798,7 +3867,7 @@ async function fetchAptHistoryInto(ap, offsetMonths) {
       region: ap.region || "",
       lawdCd: ap.lawdCd || "",
       area: ap.area || "",
-      apiKey: cfg.molitKey || "",
+      apiKey: cfg.molitKey || DEFAULTS.molitKey || "",
       months: 12,
       offsetMonths: offsetMonths || 0
     }));
@@ -3062,7 +4131,7 @@ function renderVsChart() {
 }
 
 function renderAll(){populateAccountSelects();renderHome();renderAssets();renderDca();renderDividends();renderRealEstate();}
-normalizeStore();syncAssetsToDividends();recordHistorySnapshot();renderAll();
+normalizeStore();syncAssetsToDividends();syncAssetsToDca();bindAutoTickerInputs();recordHistorySnapshot();renderAll();
 async function runAutoRefreshCycle() {
   if (!cfg.url) return;
   try {
