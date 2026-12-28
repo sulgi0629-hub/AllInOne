@@ -2310,3 +2310,1158 @@ body.dark .dca-chip.active {
   border-color: var(--lime);
   color: var(--lime);
 }
+
+/* === v30 1) 계좌 이름 변경 버튼 & 인라인 편집 UI === */
+.btn-acc-rename {
+  border: 1px solid #cbd5e1;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 5px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+body.dark .btn-acc-rename { border-color: #285647; color: var(--text); }
+.acc-rename-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  width: 100%;
+}
+.acc-rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--emerald);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  outline: none;
+}
+body.dark .acc-rename-input { border-color: var(--lime); }
+.acc-item-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.acc-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.acc-item-info {
+  flex: 1;
+  min-width: 0;
+}
+.acc-item-info .info-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* === v30 2) 배당·이자 그래프 중심 대시보드 + 연도 전환 + 줄바꿈 완전 방지 === */
+.div-hero-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: nowrap;
+}
+.year-toggle {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.year-btn {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  border: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.year-btn.active {
+  background: var(--lime);
+  color: var(--emerald-dark);
+}
+.div-hero-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.div-hero-title-row .summary-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+.div-yoy-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(147, 197, 253, 0.22);
+  border: 1px solid rgba(147, 197, 253, 0.5);
+  color: #bfdbfe;
+  font-size: 0.68rem;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.div-hero-compare, .div-hero-sub {
+  word-break: keep-all;
+  line-height: 1.4;
+}
+.div-graph-card {
+  cursor: pointer;
+  border: 1.5px solid #cbd5e1 !important;
+  transition: border-color 0.18s ease;
+}
+body.dark .div-graph-card { border-color: #285647 !important; }
+.div-month-subbar {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin: 4px 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.div-bar-pair {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 92px;
+}
+.div-bar-stack.slim {
+  width: 46%;
+  min-width: 5px;
+}
+.div-bar-seg-div.this-yr { background: #94a3b8; }
+.div-bar-col.active .div-bar-seg-div.this-yr { background: #64748b; }
+.div-bar-seg-div.next-yr { background: #3b82f6; }
+.div-bar-col.active .div-bar-seg-div.next-yr { background: #1d4ed8; }
+.div-bar-col.active .div-bar-seg-div { background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%); }
+
+.div-forecast-bar {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px dashed #93c5fd;
+}
+body.dark .div-forecast-bar { border-color: #2563eb; }
+.df-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.df-lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.df-chips {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.df-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.df-chip.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.df-toggle-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.df-toggle-btn.active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
+}
+body.dark .df-toggle-btn.active {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--emerald-dark);
+}
+.div-graph-cta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+}
+.div-graph-cta {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 8px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+}
+.div-graph-cta.primary {
+  background: var(--mint-soft);
+  border-color: rgba(6, 78, 59, 0.25);
+  color: var(--emerald);
+}
+body.dark .div-graph-cta.primary { color: var(--lime); border-color: rgba(163, 230, 53, 0.35); }
+
+/* 도넛 + 유형 비중 그래프 */
+.div-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.div-donut-svg {
+  width: 108px;
+  height: 108px;
+  flex-shrink: 0;
+}
+.div-donut-legend {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ddl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+.ddl-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  min-width: 0;
+}
+.ddl-r {
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ddl-pct {
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  margin-left: 3px;
+}
+
+.div-detail-launch-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--emerald);
+  background: var(--mint-soft);
+  color: var(--emerald);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  margin-bottom: 14px;
+  white-space: nowrap;
+}
+body.dark .div-detail-launch-btn {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+/* 상세보기 오버레이 월 필터 & 요약 스트립 */
+.dd-month-strip {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+.dd-month-strip::-webkit-scrollbar { display: none; }
+.dd-m-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dd-m-chip.active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
+}
+body.dark .dd-m-chip.active {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--emerald-dark);
+}
+.dd-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 6px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.dd-sum-lbl {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.dd-sum-val {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--text);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* 배당탭 줄바꿈 추가 방어 */
+#view-dividends .dca-sub,
+#div-detail-overlay .dca-sub {
+  word-break: keep-all !important;
+  line-height: 1.48 !important;
+}
+#view-dividends .ctax-name,
+#div-detail-overlay .dca-m-label {
+  white-space: nowrap !important;
+}
+#view-dividends .chart-mini-legend {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+#view-dividends .chart-mini-legend span {
+  white-space: nowrap;
+}
+
+.dd-title-wrap { min-width: 0; flex: 1; }
+.dd-sub-line {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* === v31 2026년~ 연도별 누적 배당·이자 추이 콤보 그래프 & 표 === */
+.div-cumul-chart {
+  width: 100%;
+  margin-top: 6px;
+}
+.div-cumul-svg {
+  width: 100%;
+  height: 176px;
+  display: block;
+  overflow: visible;
+}
+.div-cumul-table {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.dct-head, .dct-row {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1.05fr 1.2fr;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px;
+  text-align: right;
+  font-size: 0.69rem;
+}
+.dct-head {
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: 800;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.65rem;
+}
+.dct-head > span:first-child,
+.dct-row > span:first-child {
+  text-align: left;
+}
+.dct-row {
+  border-bottom: 1px dashed var(--border);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.dct-row:last-child { border-bottom: none; }
+.dct-row.active {
+  background: var(--mint-soft);
+}
+body.dark .dct-row.active {
+  background: rgba(163, 230, 53, 0.12);
+}
+.dct-row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dct-yr {
+  font-weight: 800;
+  color: var(--text);
+}
+.dct-row.active .dct-yr {
+  color: var(--emerald);
+}
+body.dark .dct-row.active .dct-yr {
+  color: var(--lime);
+}
+.dct-cum {
+  font-weight: 900;
+  color: #059669;
+}
+body.dark .dct-cum { color: #34d399; }
+
+/* === v32 연도 스와이프 페이저 (‹ 2026년 ›) & 스와이프 힌트/인디케이터 === */
+.year-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+.yp-arrow {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.yp-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.yp-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #fff;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.yp-today {
+  border: none;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--emerald-dark);
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 3px 7px;
+  margin-left: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.div-swipe-hint-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 2px;
+}
+.div-swipe-hint {
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.div-year-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.div-ydot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  display: inline-block;
+  transition: all 0.2s ease;
+}
+body.dark .div-ydot { background: #334155; }
+.div-ydot.active {
+  width: 14px;
+  background: #2563eb;
+}
+body.dark .div-ydot.active { background: var(--lime); }
+
+
+/* ============================================================================
+   v33 NOVA PERSONAL FINANCE DESIGN OVERRIDE (Indigo Navy · Violet · Ice White)
+   ============================================================================ */
+:root {
+  --emerald: #3730a3;
+  --emerald-dark: #16193b;
+  --emerald-mid: #4f46e5;
+  --lime: #a5b4fc;
+  --mint-soft: #eef2ff;
+  --bg: #f4f6fc;
+  --surface: #ffffff;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --border: #e5e9f5;
+  --danger: #ef4444;
+  --shadow-card: 0 6px 20px rgba(22, 25, 59, 0.05);
+  --shadow-hero: 0 14px 32px rgba(22, 25, 59, 0.22);
+}
+
+body.dark {
+  --emerald: #4f46e5;
+  --emerald-dark: #0f1329;
+  --emerald-mid: #6366f1;
+  --lime: #a5b4fc;
+  --mint-soft: #1b2142;
+  --bg: #0b0e1e;
+  --surface: #131830;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border: #232b4d;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --shadow-hero: 0 14px 32px rgba(0, 0, 0, 0.5);
+}
+
+body {
+  background: var(--bg);
+}
+
+.app-shell {
+  background: var(--bg);
+  box-shadow: 0 0 44px rgba(22, 25, 59, 0.08);
+}
+
+/* Nova Signature Gradient Hero & Summary Cards */
+.hero-header {
+  background: linear-gradient(145deg, #16193b 0%, #2d2a8a 58%, #5e56f2 100%) !important;
+  border-bottom-left-radius: 30px !important;
+  border-bottom-right-radius: 30px !important;
+  box-shadow: var(--shadow-hero) !important;
+}
+
+.summary-card,
+.div-hero {
+  background: linear-gradient(145deg, #16193b 0%, #2e2b8f 55%, #5b52ec 100%) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--shadow-hero) !important;
+}
+
+.notif-badge {
+  border-color: #16193b !important;
+}
+
+/* Pill Buttons & Active Toggles inside Dark Indigo Hero */
+.pill-lime,
+.live-badge,
+.tax-btn.active,
+.owner-switch .owner-btn.active,
+.year-btn.active,
+.yp-today {
+  background: #ffffff !important;
+  color: #16193b !important;
+  box-shadow: 0 4px 12px rgba(22, 25, 59, 0.18);
+}
+
+.metric-val.lime {
+  color: #c7d2fe !important;
+}
+
+.mini-bars i {
+  background: rgba(199, 210, 254, 0.35) !important;
+}
+.mini-bars i.hi {
+  background: #ffffff !important;
+}
+
+/* Quick Action Icons (Nova Soft Indigo Tiles) */
+.quick-icon-box {
+  background: #eef2ff !important;
+  border: 1px solid #e0e7ff !important;
+  color: #3730a3 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 4px 12px rgba(55, 48, 163, 0.06);
+}
+body.dark .quick-icon-box {
+  background: #1b2142 !important;
+  border-color: #2d3766 !important;
+  color: #a5b4fc !important;
+}
+
+/* Clean White Cards & Soft Borders */
+.goal-card,
+.limit-card,
+.chart-card,
+.idx-cell,
+.home-re-card,
+.couple-tax-card,
+.couple-sum-box,
+.tm-square-card,
+.tm-detail {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+.home-re-card {
+  border-left: 4px solid #4f46e5 !important;
+}
+body.dark .home-re-card {
+  border-left-color: #818cf8 !important;
+}
+
+.dca-card {
+  border: 1px solid var(--border) !important;
+  border-left: 4px solid #4f46e5 !important;
+  border-radius: 20px !important;
+  box-shadow: var(--shadow-card) !important;
+}
+body.dark .dca-card {
+  border-color: #232b4d !important;
+  border-left-color: #818cf8 !important;
+}
+
+.limit-card {
+  border: 1px solid var(--border) !important;
+  border-left: 4px solid #4f46e5 !important;
+}
+body.dark .limit-card {
+  border-color: #232b4d !important;
+}
+
+.limit-mini-card {
+  border: 1px solid var(--border) !important;
+  border-top: 3.5px solid #4f46e5 !important;
+}
+body.dark .limit-mini-card {
+  border-color: #232b4d !important;
+}
+
+/* Progress Bars (Nova Indigo-Violet) */
+.progress-track {
+  background: #e8ecf7 !important;
+}
+body.dark .progress-track {
+  background: #232b4d !important;
+}
+.progress-fill {
+  background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%) !important;
+}
+
+/* Soft Banners & Badges */
+.soft-banner {
+  background: #eef2ff !important;
+  border: 1px solid #e0e7ff !important;
+}
+body.dark .soft-banner {
+  background: #1b2142 !important;
+  border-color: #2d3766 !important;
+}
+.soft-banner h3 {
+  color: #1e1b4b !important;
+}
+body.dark .soft-banner h3 {
+  color: #c7d2fe !important;
+}
+.soft-banner p {
+  color: #4338ca !important;
+}
+body.dark .soft-banner p {
+  color: #a5b4fc !important;
+}
+
+/* Buttons & Chips */
+.btn-solid {
+  background: linear-gradient(135deg, #3730a3 0%, #5e56f2 100%) !important;
+  color: #ffffff !important;
+}
+.btn-outline,
+.btn-edit {
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+}
+body.dark .btn-outline,
+body.dark .btn-edit {
+  background: #1b2142 !important;
+  color: #a5b4fc !important;
+}
+
+.owner-chip.active,
+.acc-tab.active,
+.dd-m-chip.active,
+.tm-seg-btn.active,
+.df-toggle-btn.active {
+  background: #16193b !important;
+  border-color: #16193b !important;
+  color: #ffffff !important;
+}
+body.dark .owner-chip.active,
+body.dark .acc-tab.active,
+body.dark .dd-m-chip.active,
+body.dark .tm-seg-btn.active,
+body.dark .df-toggle-btn.active {
+  background: #6366f1 !important;
+  border-color: #6366f1 !important;
+  color: #ffffff !important;
+}
+
+.type-tab.active,
+.dca-chip.active {
+  background: #eef2ff !important;
+  border-color: #4f46e5 !important;
+  color: #3730a3 !important;
+}
+body.dark .type-tab.active,
+body.dark .dca-chip.active {
+  background: #1b2142 !important;
+  border-color: #818cf8 !important;
+  color: #c7d2fe !important;
+}
+
+/* Toggle Switch (Nova Indigo) */
+.toggle-switch input:checked + .toggle-slider {
+  background: #4f46e5 !important;
+}
+body.dark .toggle-switch input:checked + .toggle-slider {
+  background: #6366f1 !important;
+}
+
+/* Dividend Bar Chart (Nova Blue/Indigo Highlight) */
+.div-bar {
+  background: #dbe4ff !important;
+}
+body.dark .div-bar {
+  background: #232b4d !important;
+}
+.div-bar-col.active .div-bar,
+.div-bar-col.active .div-bar-seg-div {
+  background: linear-gradient(180deg, #6366f1 0%, #3730a3 100%) !important;
+}
+.div-bar-seg-div {
+  background: #c7d2fe !important;
+}
+body.dark .div-bar-seg-div {
+  background: #2e3866 !important;
+}
+.div-bar-col.active span {
+  color: #4f46e5 !important;
+}
+body.dark .div-bar-col.active span {
+  color: #a5b4fc !important;
+}
+.div-ydot.active {
+  background: #4f46e5 !important;
+}
+body.dark .div-ydot.active {
+  background: #818cf8 !important;
+}
+
+/* Nova Clean White Bottom Navigation Bar */
+.bottom-nav {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(14px);
+  color: #94a3b8 !important;
+  border-top: 1px solid #e5e9f5 !important;
+  box-shadow: 0 -6px 24px rgba(22, 25, 59, 0.06) !important;
+  border-top-left-radius: 22px !important;
+  border-top-right-radius: 22px !important;
+}
+body.dark .bottom-nav {
+  background: rgba(19, 24, 48, 0.96) !important;
+  color: #64748b !important;
+  border-top: 1px solid #232b4d !important;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45) !important;
+}
+.nav-btn.active {
+  color: #4f46e5 !important;
+}
+body.dark .nav-btn.active {
+  color: #818cf8 !important;
+}
+
+/* Side Drawer & Detail Headers */
+.drawer-head,
+.apt-detail-header {
+  background: linear-gradient(135deg, #16193b 0%, #3730a3 100%) !important;
+}
+.apt-bottom-bar,
+.apt-more-btn {
+  background: #16193b !important;
+}
+.apt-listings-btn {
+  background: #2d2a8a !important;
+}
+.apt-listings-btn strong {
+  color: #c7d2fe !important;
+}
+.apt-filter-pill {
+  background: linear-gradient(135deg, #3730a3, #5e56f2) !important;
+  box-shadow: 0 4px 12px rgba(55, 48, 163, 0.24) !important;
+}
+.apt-filter-pill .fp-sub {
+  color: #e0e7ff !important;
+}
+.apt-nearby-head {
+  background: #16193b !important;
+}
+.apt-icon-btn.fav-on {
+  background: rgba(165, 180, 252, 0.25) !important;
+  color: #e0e7ff !important;
+  border-color: #a5b4fc !important;
+}
+
+/* Toast & Modals */
+.toast {
+  background: #16193b !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px rgba(22, 25, 59, 0.28);
+}
+.modal-head h3 {
+  color: #16193b !important;
+}
+body.dark .modal-head h3 {
+  color: #c7d2fe !important;
+}
+.div-detail-launch-btn {
+  border-color: #4f46e5 !important;
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+}
+body.dark .div-detail-launch-btn {
+  border-color: #6366f1 !important;
+  background: #1b2142 !important;
+  color: #c7d2fe !important;
+}
+.div-graph-cta.primary {
+  background: #eef2ff !important;
+  border-color: #c7d2fe !important;
+  color: #3730a3 !important;
+}
+body.dark .div-graph-cta.primary {
+  background: #1b2142 !important;
+  border-color: #3730a3 !important;
+  color: #a5b4fc !important;
+}
+
+/* Treemap Selected Tile Highlight */
+.tm-tile.selected .tm-tile-in {
+  border: 2.5px solid #a5b4fc !important;
+  box-shadow: 0 0 0 2px #16193b inset !important;
+}
+
+/* Owner Badge (Me = Indigo, Wife = Orchid) */
+.owner-badge.me {
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+  border-color: #c7d2fe !important;
+}
+body.dark .owner-badge.me {
+  background: #1e1b4b !important;
+  color: #c7d2fe !important;
+  border-color: #4f46e5 !important;
+}
+
+
+/* === v34 연도 이동 차트 헤더 · 관심 아파트 · 누적 이자 요약 카드 === */
+.chart-year-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.chart-year-nav .section-title {
+  flex: 0 1 auto !important;
+}
+.cyn-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cyn-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.re-cumul-box {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid #ef4444;
+  border-radius: 16px;
+  padding: 11px 8px;
+  margin-bottom: 12px;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+body.dark .re-cumul-box {
+  border-color: #232b4d;
+  border-left-color: #f87171;
+}
+.re-cumul-lbl {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.re-cumul-val {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--text);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.re-cumul-val.interest {
+  color: #dc2626;
+}
+body.dark .re-cumul-val.interest {
+  color: #f87171;
+}
+.dca-metrics.four-col {
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 8px 10px !important;
+}
+.watch-badge {
+  display: inline-block;
+  font-size: 0.63rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+body.dark .watch-badge {
+  background: #2b2111;
+  color: #fde68a;
+  border-color: #78350f;
+}
+
+
+/* === v35 자산 · 적립 탭 종목 카드 컴팩트 사이즈 최적화 === */
+#asset-list .dca-card,
+#dca-list .dca-card {
+  padding: 10px 12px !important;
+  margin-bottom: 8px !important;
+  border-radius: 15px !important;
+  border-left-width: 3.5px !important;
+}
+#asset-list .dca-top,
+#dca-list .dca-top {
+  margin-bottom: 5px !important;
+  gap: 6px !important;
+  align-items: center !important;
+}
+#asset-list .dca-name.single-line,
+#dca-list .dca-name.single-line {
+  font-size: 0.87rem !important;
+  line-height: 1.25 !important;
+}
+#asset-list .dca-sub,
+#dca-list .dca-sub {
+  font-size: 0.67rem !important;
+  margin-top: 2px !important;
+  line-height: 1.25 !important;
+}
+#asset-list .owner-badge,
+#dca-list .owner-badge,
+#asset-list .acc-badge,
+#dca-list .acc-badge {
+  font-size: 0.6rem !important;
+  padding: 1px 5px !important;
+}
+#asset-list .asset-val-row {
+  margin: 4px 0 2px !important;
+}
+#asset-list .asset-amount {
+  font-size: 0.96rem !important;
+}
+#asset-list .pnl-pill {
+  font-size: 0.69rem !important;
+  padding: 2px 8px !important;
+}
+#dca-list .dca-metrics {
+  padding: 6px 6px !important;
+  margin-bottom: 6px !important;
+  border-radius: 9px !important;
+  gap: 4px !important;
+}
+#dca-list .dca-m-label {
+  font-size: 0.61rem !important;
+}
+#dca-list .dca-m-val {
+  font-size: 0.76rem !important;
+  margin-top: 1px !important;
+}
+#dca-list .progress-track {
+  height: 5px !important;
+}
+#dca-list .toggle-switch {
+  width: 38px !important;
+  height: 20px !important;
+}
+#dca-list .toggle-slider::before {
+  width: 14px !important;
+  height: 14px !important;
+  left: 3px !important;
+  top: 3px !important;
+}
+#dca-list .toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(18px) !important;
+}
+#asset-list .dca-foot,
+#dca-list .dca-foot {
+  margin-top: 6px !important;
+  padding-top: 6px !important;
+  gap: 6px !important;
+}
+#asset-list .foot-meta,
+#dca-list .foot-toggle {
+  font-size: 0.67rem !important;
+}
+#asset-list .row-btns .btn-edit,
+#asset-list .row-btns .btn-del,
+#dca-list .row-btns .btn-edit,
+#dca-list .row-btns .btn-del {
+  padding: 3px 9px !important;
+  font-size: 0.67rem !important;
+}
+
+
+/* === v36 계좌·유형 탭 가로 스크롤 완전 고정 + 지수별 히트맵 스타일 === */
+.account-tabs,
+.type-tabs {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x !important;
+  overscroll-behavior-x: contain;
+}
+.acc-tab,
+.type-tab {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+#asset-heatmap-box {
+  margin-bottom: 12px;
+}
+.hm-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+.hm-sec-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+.hm-sec-sub {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.tm-square.compact-hm {
+  padding-bottom: 72% !important;
+}

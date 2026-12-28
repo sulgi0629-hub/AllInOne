@@ -247,6 +247,84 @@ function detectKrxInfo_(code6) {
   return null;
 }
 
+function fetchNaverKrxPrice_(code6, preferredSuffix) {
+  const c = String(code6 || "").trim().replace(/\.(KS|KQ)$/i, "");
+  if (!/^\d{6}$/.test(c)) return null;
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "Referer": "https://m.stock.naver.com/"
+  };
+  // 1) 네이버 모바일 종목/ETF 기본 API (국내 전 종목 + 최신 ETF 100% 지원)
+  try {
+    const res = UrlFetchApp.fetch("https://m.stock.naver.com/api/stock/" + encodeURIComponent(c) + "/basic", {
+      muteHttpExceptions: true,
+      headers: headers
+    });
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText());
+      const priceStr = String((json && (json.closePrice || json.nowVal || json.tradePrice)) || "").replace(/[,\s원]/g, "");
+      const price = parseFloat(priceStr);
+      if (price > 0 && !isNaN(price)) {
+        const exObj = (json && json.stockExchangeType) || {};
+        const exCode = String(exObj.code || exObj.name || (json && json.sosok) || "").toUpperCase();
+        const rCode = String((json && json.reutersCode) || "").toUpperCase();
+        let suffix = preferredSuffix || ".KS";
+        if (rCode.indexOf(".KQ") > -1 || exCode.indexOf("KQ") > -1 || exCode.indexOf("KOSDAQ") > -1 || exCode.indexOf("코스닥") > -1) suffix = ".KQ";
+        else if (rCode.indexOf(".KS") > -1 || exCode.indexOf("KS") > -1 || exCode.indexOf("KOSPI") > -1 || exCode.indexOf("코스피") > -1) suffix = ".KS";
+        let chg = parseFloat(String((json && json.fluctuationsRatio) || "0").replace(/[,\s%]/g, ""));
+        if (isNaN(chg)) chg = 0;
+        const cmpCode = String((json && json.compareToPreviousPrice && json.compareToPreviousPrice.code) || "");
+        if ((cmpCode === "4" || cmpCode === "5") && chg > 0) chg = -chg;
+        const sym = c + suffix;
+        return {
+          ticker: sym,
+          resolvedTicker: sym,
+          marketLabel: suffix === ".KQ" ? "코스닥 (.KQ)" : "코스피 (.KS)",
+          name: (json && (json.stockName || json.itemName)) || c,
+          price: Math.round(price),
+          dayChgPct: Number(chg.toFixed(2)),
+          currency: "KRW",
+          source: "NaverFinance"
+        };
+      }
+    }
+  } catch (e) {}
+
+  // 2) 네이버 실시간 폴링 API 보조
+  try {
+    const res2 = UrlFetchApp.fetch("https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:" + encodeURIComponent(c), {
+      muteHttpExceptions: true,
+      headers: headers
+    });
+    if (res2.getResponseCode() === 200) {
+      const json2 = JSON.parse(res2.getContentText());
+      const areas = (json2 && json2.result && json2.result.areas) || [];
+      const datas = areas[0] && areas[0].datas;
+      const it = Array.isArray(datas) && datas[0];
+      const nv = Number((it && it.nv) || 0);
+      if (nv > 0) {
+        let cr = Number((it && it.cr) || 0);
+        const rf = String((it && it.rf) || "");
+        if ((rf === "4" || rf === "5") && cr > 0) cr = -cr;
+        const sfx = preferredSuffix || ".KS";
+        const sym = c + sfx;
+        return {
+          ticker: sym,
+          resolvedTicker: sym,
+          marketLabel: sfx === ".KQ" ? "코스닥 (.KQ)" : "코스피 (.KS)",
+          name: (it && it.nm) || c,
+          price: Math.round(nv),
+          dayChgPct: Number(cr.toFixed(2)),
+          currency: "KRW",
+          source: "NaverRealtime"
+        };
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 function fetchSinglePrice_(ticker) {
   if (!ticker) return null;
   const raw = String(ticker).trim();
@@ -311,6 +389,17 @@ function fetchSinglePrice_(ticker) {
         };
       }
     } catch (e) {}
+  }
+
+  // 국내 6자리 종목/최신 ETF(예: 483290.KS)가 Yahoo Finance에 없거나 누락될 때 네이버 금융으로 즉시 조회
+  if (/^\d{6}(\.(KS|KQ))?$/.test(t)) {
+    const base6 = t.slice(0, 6);
+    const prefSfx = (krxMeta && krxMeta.suffix) || (t.endsWith(".KQ") ? ".KQ" : (t.endsWith(".KS") ? ".KS" : ""));
+    const naverP = fetchNaverKrxPrice_(base6, prefSfx);
+    if (naverP && naverP.price > 0) {
+      naverP.ticker = raw;
+      return naverP;
+    }
   }
   return null;
 }
@@ -477,8 +566,18 @@ function searchTickers_(q) {
 
   // 3) 직접 티커/6자리 코드/코인 입력 시 즉시 시세 조회
   const direct = fetchSinglePrice_(q);
-  if (direct && !results.some(function (r) { return r.ticker === direct.ticker; })) {
-    results.unshift(direct);
+  if (direct) {
+    const dTk = direct.resolvedTicker || direct.ticker;
+    const existingHit = results.find(function (r) {
+      return r.ticker === dTk || r.ticker === direct.ticker || r.ticker.replace(/\.(KS|KQ)$/i, "") === dTk.replace(/\.(KS|KQ)$/i, "");
+    });
+    if (existingHit) {
+      if (existingHit.price == null && direct.price != null) existingHit.price = direct.price;
+      if (!existingHit.currency && direct.currency) existingHit.currency = direct.currency;
+    } else {
+      direct.ticker = dTk;
+      results.unshift(direct);
+    }
   }
 
   // 4) Yahoo Finance 검색 (미국 전 종목 및 글로벌 ETF)
@@ -662,9 +761,9 @@ function writeStructuredSheets_(ss, payload) {
   if (payload.realEstate) {
     const shR = getOrCreateSheet_(ss, "RealEstate");
     shR.clearContents();
-    const rRows = [["아파트명", "지역", "법정동코드", "전용면적(㎡)", "구매가", "최근실거래가", "매수일", "최근거래일", "위도", "경도"]];
+    const rRows = [["구분", "아파트명", "지역", "법정동코드", "전용면적(㎡)", "구매가/목표가", "최근실거래가", "매수일", "최근거래일", "위도", "경도"]];
     (payload.realEstate.apartments || []).forEach(function (ap) {
-      rRows.push([ap.name || "", ap.region || "", ap.lawdCd || "", ap.area || 0, ap.buyPrice || 0, ap.currentPrice || 0, ap.buyDate || "", ap.recentDealDate || "", ap.lat || "", ap.lng || ""]);
+      rRows.push([ap.role === "watch" ? "관심" : "보유", ap.name || "", ap.region || "", ap.lawdCd || "", ap.area || 0, ap.buyPrice || 0, ap.currentPrice || 0, ap.buyDate || "", ap.recentDealDate || "", ap.lat || "", ap.lng || ""]);
     });
     shR.getRange(1, 1, rRows.length, rRows[0].length).setValues(rRows);
 

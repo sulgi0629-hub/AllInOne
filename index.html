@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#064e3b" />
+  <meta name="theme-color" content="#16193b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
-  <title>My All In One APP — Emerald v29</title>
+  <title>My All In One APP — Nova v36</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -61,7 +61,7 @@
 
         <!-- 주요 시장 지수 & 실시간 미니 차트 -->
         <div class="section-header">
-          <h2 class="section-title">주요 시장 지수 · 선물 · 환율</h2>
+          <h2 class="section-title">시장 지수</h2>
           <span class="section-count" id="auto-refresh-status">5분 자동</span>
           <button class="section-link" id="btn-refresh-indices">지수 갱신 ↻</button>
         </div>
@@ -99,14 +99,14 @@
 
         <!-- 부부 금융소득종합과세 (인별 연 2,000만 원) -->
         <div class="section-header" style="margin-top:4px;">
-          <h2 class="section-title">부부 금융소득종합과세 (인별)</h2>
+          <h2 class="section-title">종합과세</h2>
           <button class="section-link" id="btn-home-go-div">상세 →</button>
         </div>
         <div id="home-couple-tax-box"></div>
 
         <!-- 부동산 · 주담대 요약 (홈 연동) -->
         <div class="section-header" style="margin-top:4px;">
-          <h2 class="section-title">부동산 · 주담대 요약</h2>
+          <h2 class="section-title">부동산·주담대</h2>
           <button class="section-link" id="btn-home-go-re">부동산 탭 →</button>
         </div>
         <div class="home-re-card" id="home-re-summary"></div>
@@ -131,7 +131,7 @@
 
         <!-- 연간/총 납입한도 체크 & ISA 3년 만기 D-Day -->
         <div class="section-header" style="margin-top:16px;">
-          <h2 class="section-title">납입한도 · ISA 만기 체크</h2>
+          <h2 class="section-title">납입한도</h2>
           <div class="section-actions-inline">
             <button type="button" class="btn-outline limits-toggle-btn" id="btn-toggle-limits">상세 ▾</button>
             <button type="button" class="section-link" id="btn-open-limits">수정 →</button>
@@ -172,7 +172,7 @@
         <h2>보유 자산</h2>
         <div class="sub-actions">
           <button class="btn-outline" id="btn-prices-assets">시세↻</button>
-          <button class="btn-outline" id="btn-toggle-view">그리드</button>
+          <button class="btn-outline" id="btn-toggle-view">히트맵 ▾</button>
           <button class="btn-solid" id="btn-add-asset-2">+ 추가</button>
         </div>
       </div>
@@ -190,6 +190,7 @@
       <div class="content-pad">
         <div id="asset-couple-summary"></div>
         <div class="chart-card" id="asset-alloc-box"></div>
+        <div id="asset-heatmap-box"></div>
         <div class="soft-banner">
           <div>
             <h3 id="asset-filter-title">전체 계좌</h3>
@@ -204,9 +205,9 @@
     <!-- ==================== 4. 배당 탭 ==================== -->
     <section id="view-dividends" class="hidden">
       <div class="sub-header">
-        <h2>배당 · 이자</h2>
+        <h2>배당·이자</h2>
         <div class="sub-actions">
-          <button class="btn-outline" id="btn-refresh-dividends">배당↻</button>
+          <button class="btn-outline" id="btn-refresh-dividends">갱신↻</button>
           <button class="btn-outline" id="btn-add-saving">+ 이자</button>
           <button class="btn-solid" id="btn-add-div">+ 배당</button>
         </div>
@@ -219,46 +220,96 @@
       <div class="type-tabs" id="div-type-tabs"></div>
       <div class="account-tabs" id="div-account-tabs"></div>
       <div class="content-pad">
-        <div class="div-hero">
-          <div class="div-hero-top">
-            <div class="summary-title" id="div-hero-title">월 예상 금융소득 (배당 + 이자)</div>
+        <!-- 히어로: 연도 스와이프 페이저 (기본 당해년도 고정) + 세후/세전 -->
+        <div class="div-hero" id="div-hero-card">
+          <div class="div-hero-controls">
+            <div class="year-pager">
+              <button type="button" class="yp-arrow" id="btn-yr-prev" aria-label="이전 연도">‹</button>
+              <span class="yp-label" id="div-year-label">2026년</span>
+              <button type="button" class="yp-arrow" id="btn-yr-next-step" aria-label="다음 연도">›</button>
+              <button type="button" class="yp-today hidden" id="btn-yr-today">올해</button>
+            </div>
             <div class="tax-toggle">
-              <button class="tax-btn active" id="btn-tax-after">세후</button>
-              <button class="tax-btn" id="btn-tax-before">세전</button>
+              <button type="button" class="tax-btn active" id="btn-tax-after">세후</button>
+              <button type="button" class="tax-btn" id="btn-tax-before">세전</button>
             </div>
           </div>
+          <div class="div-hero-title-row">
+            <div class="summary-title" id="div-hero-title">월 평균</div>
+            <span class="div-yoy-pill hidden" id="div-yoy-pill">+0.0%</span>
+          </div>
           <div class="balance-amount" id="div-total-month">₩0</div>
-          <div class="div-hero-compare" id="div-compare-line">배당 ₩0 + 이자 ₩0 · 세금 -₩0</div>
-          <div class="div-hero-sub" id="div-total-year">연간 누적 예상 세전 ₩0 / 세후 ₩0</div>
+          <div class="div-hero-compare" id="div-compare-line">배당 ₩0 · 이자 ₩0 · 세금 -₩0</div>
+          <div class="div-hero-sub" id="div-total-year">연간 ₩0</div>
+        </div>
+
+        <!-- 그래프 1: 1~12월 월별 배당·이자 (좌우 스와이프로 연도 이동, 클릭 시 상세보기) -->
+        <div class="chart-card div-graph-card" id="div-main-chart-card">
+          <div class="section-header" style="margin-bottom:4px;">
+            <div class="chart-year-nav">
+              <button type="button" class="cyn-btn" id="btn-chart-yr-prev" aria-label="이전 연도">‹</button>
+              <h2 class="section-title" id="div-chart-title">2026년 월별 추이</h2>
+              <button type="button" class="cyn-btn" id="btn-chart-yr-next" aria-label="다음 연도">›</button>
+            </div>
+            <span class="section-count" id="div-chart-selected">12월 · ₩0</span>
+          </div>
+          <div class="div-month-subbar" id="div-month-subbar">배당 ₩0 · 이자 ₩0</div>
+          <div class="div-bar-chart" id="div-bar-chart"></div>
+          <div class="div-swipe-hint-row">
+            <span class="div-swipe-hint" id="div-swipe-hint">← 옆으로 넘겨 연도별 보기 →</span>
+            <div class="div-year-dots" id="div-year-dots"></div>
+          </div>
+          <div class="chart-mini-legend" id="div-chart-legend">
+            <span><i class="alloc-dot" style="background:#2563eb;"></i>배당</span>
+            <span><i class="alloc-dot" style="background:#d97706;"></i>이자</span>
+          </div>
+          <!-- 예상 연도(내년 이후)에서만 표시되는 컴팩트 예측 설정 -->
+          <div id="div-forecast-bar" class="div-forecast-bar hidden">
+            <div class="df-row">
+              <span class="df-lbl">배당 성장</span>
+              <div class="df-chips" id="div-growth-chips">
+                <button type="button" class="df-chip" data-growth="0">0%</button>
+                <button type="button" class="df-chip" data-growth="3">+3%</button>
+                <button type="button" class="df-chip active" data-growth="5">+5%</button>
+                <button type="button" class="df-chip" data-growth="8">+8%</button>
+                <button type="button" class="df-chip" data-growth="10">+10%</button>
+              </div>
+            </div>
+            <div class="df-row" style="margin-top:6px;">
+              <span class="df-lbl">반영 옵션</span>
+              <div class="df-chips">
+                <button type="button" class="df-toggle-btn active" id="btn-div-dca-toggle">적립 ON</button>
+                <button type="button" class="df-toggle-btn active" id="btn-div-drip-toggle">복리 ON</button>
+              </div>
+            </div>
+          </div>
+          <div class="div-graph-cta-row">
+            <button type="button" class="div-graph-cta" id="btn-open-div-detail-month">선택 월 상세 ›</button>
+            <button type="button" class="div-graph-cta primary" id="btn-open-div-detail-all">전체 상세 ›</button>
+          </div>
+        </div>
+
+        <!-- 그래프 2: 계좌별 비중 도넛 -->
+        <div class="chart-card div-graph-card" id="div-donut-card" onclick="openDivDetail('ALL')">
+          <div class="section-header" style="margin-bottom:8px;">
+            <h2 class="section-title">계좌별 비중</h2>
+            <span class="section-link">상세 ›</span>
+          </div>
+          <div id="div-donut-body"></div>
+        </div>
+
+        <!-- 그래프 3: 종합과세 게이지 -->
+        <div class="section-header" style="margin-top:4px;">
+          <h2 class="section-title">종합과세</h2>
+          <button type="button" class="section-link" onclick="openDivDetail('ALL')">상세 ›</button>
         </div>
         <div id="fin-tax-box"></div>
-        <div class="chart-card">
-          <div class="section-header" style="margin-bottom:4px;">
-            <h2 class="section-title" id="div-chart-title">월별 배당 · 이자 추이 (세후)</h2>
-            <span class="section-count" id="div-chart-selected">12월</span>
-          </div>
-          <div class="div-bar-chart" id="div-bar-chart"></div>
-          <div class="chart-mini-legend">
-            <span><i class="alloc-dot" style="background:#064e3b;"></i>배당</span>
-            <span><i class="alloc-dot" style="background:#d97706;"></i>적금·예금 이자</span>
-          </div>
-        </div>
 
-        <div class="section-header" style="margin-top:14px;">
-          <h2 class="section-title">적금 · 예금 · CMA 이자 관리</h2>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button class="btn-outline" id="btn-add-saving-2" style="padding:4px 9px;font-size:0.7rem;">+ 이자 추가</button>
-            <span class="section-count" id="saving-count">0건</span>
-          </div>
-        </div>
-        <div id="saving-list"></div>
-
-        <div class="section-header" style="margin-top:16px;">
-          <h2 class="section-title">계좌·종목별 배당 세전/세후</h2>
-          <span class="section-count" id="div-count">0개</span>
-        </div>
-        <div id="div-list"></div>
-        <div id="div-excluded-box"></div>
+        <!-- 하단 전체 상세 진입 버튼 -->
+        <button type="button" class="div-detail-launch-btn" id="btn-div-detail-launch">
+          <span id="div-detail-launch-txt">전체 상세보기 (0)</span>
+          <span>›</span>
+        </button>
       </div>
     </section>
 
@@ -266,7 +317,7 @@
   <div id="drawer-overlay" class="drawer-overlay hidden"></div>
   <aside id="side-drawer" class="side-drawer hidden">
     <div class="drawer-head">
-      <div class="user-name">My All In One APP v29</div>
+      <div class="user-name">My All In One APP v36</div>
       <button class="icon-btn-glass" id="btn-close-drawer" style="width:auto;padding:0 12px;border-radius:999px;font-size:0.74rem;">닫기</button>
     </div>
     <div class="drawer-label">NAVIGATION</div>
@@ -305,7 +356,7 @@
         <div class="div-hero">
           <div class="div-hero-top">
             <div class="summary-title">부동산 순자산 (시세 − 주담대)</div>
-            <span class="section-count" id="re-ltv-badge" style="background:rgba(163,230,53,0.22);color:#d9f99d;">LTV 0%</span>
+            <span class="section-count" id="re-ltv-badge" style="background:rgba(165,180,252,0.24);color:#e0e7ff;">LTV 0%</span>
           </div>
           <div class="balance-amount" id="re-net-equity">₩0</div>
           <div class="div-hero-compare" id="re-summary-line">시세 ₩0 · 주담대 잔액 -₩0</div>
@@ -314,7 +365,7 @@
         </div>
 
         <div class="section-header">
-          <h2 class="section-title">보유 아파트 · 실거래가</h2>
+          <h2 class="section-title">보유 아파트</h2>
           <div style="display:flex;align-items:center;gap:6px;">
             <button class="btn-outline" id="btn-demo-apt" style="padding:4px 9px;font-size:0.7rem;">상세화면 예시</button>
             <span class="section-count" id="apt-count">0채</span>
@@ -323,15 +374,25 @@
         <div id="apt-list"></div>
 
         <div class="section-header" style="margin-top:16px;">
-          <h2 class="section-title">주택담보대출 현황</h2>
+          <h2 class="section-title">관심 아파트</h2>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn-outline" id="btn-add-watch-apt" style="padding:4px 9px;font-size:0.7rem;">+ 관심 추가</button>
+            <span class="section-count" id="watch-apt-count">0채</span>
+          </div>
+        </div>
+        <div id="watch-apt-list"></div>
+
+        <div class="section-header" style="margin-top:16px;">
+          <h2 class="section-title">주담대</h2>
           <button class="section-link" id="btn-open-mortgage">주담대 설정 →</button>
         </div>
         <div id="mortgage-card"></div>
 
         <div class="section-header" style="margin-top:16px;">
-          <h2 class="section-title">월별 원금 · 이자 상환 기록</h2>
+          <h2 class="section-title">상환 기록 · 누적 이자</h2>
           <button class="btn-solid" id="btn-add-repayment" style="padding:6px 12px;font-size:0.74rem;">+ 이자 입력</button>
         </div>
+        <div id="repayment-cumul-summary"></div>
         <div id="repayment-list"></div>
       </div>
     </section>
@@ -454,7 +515,7 @@
   </div>
   <div id="accounts-modal" class="modal hidden">
     <div class="modal-box">
-      <div class="modal-head"><h3>부부 계좌 생성 · 명의 전환 · 삭제</h3></div>
+      <div class="modal-head"><h3>부부 계좌 생성 · 이름 변경 · 명의 전환</h3></div>
       <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:8px;">
         <div class="field">
           <label>명의 (인별 과세 기준)</label>
@@ -629,6 +690,13 @@
       <input type="hidden" id="apt-lng" value="" />
       <input type="hidden" id="apt-addr" value="" />
 
+      <div class="field">
+        <label>등록 구분</label>
+        <select id="apt-role">
+          <option value="owned">보유 아파트 (순자산·LTV 반영)</option>
+          <option value="watch">관심 아파트 (시세 추적 전용 · 순자산 미반영)</option>
+        </select>
+      </div>
       <div class="apt-pick-row">
         <button type="button" class="btn-outline" id="btn-open-apt-map">🗺️ 지도에서 찾기</button>
         <button type="button" class="btn-outline" id="btn-open-apt-postcode">🔎 주소 검색</button>
@@ -644,7 +712,7 @@
         <div class="field"><label>법정동코드 (5자리 · 수정가능)</label><input id="apt-lawd" type="text" inputmode="numeric" maxlength="5" placeholder="예: 41590" /></div>
         <div class="field"><label>전용면적 (㎡)</label><input id="apt-area" type="number" step="0.01" inputmode="decimal" placeholder="예: 84.9" /></div>
       </div>
-      <div class="field"><label>구매가 / 매수가 (원)</label><input id="apt-buy-price" type="number" inputmode="numeric" placeholder="예: 500000000" /></div>
+      <div class="field"><label id="apt-buy-price-label">구매가 / 매수가 (원)</label><input id="apt-buy-price" type="number" inputmode="numeric" placeholder="예: 500000000" /></div>
       <div class="field"><label>최근 실거래가 / 현재 시세 (원)</label><input id="apt-cur-price" type="number" inputmode="numeric" placeholder="조회 버튼으로 자동 입력 또는 직접 입력" /></div>
       <div class="field"><label>매수일 (선택)</label><input id="apt-buy-date" type="date" /></div>
       <div style="font-size:0.68rem;color:var(--text-muted);line-height:1.4;margin-bottom:10px;">
@@ -936,6 +1004,45 @@
       <div class="modal-actions">
         <button id="btn-save-adeal" class="btn-solid">저장</button>
         <button class="btn-muted" onclick="document.getElementById('apt-deal-modal').classList.add('hidden')">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== v30 배당 · 이자 그래프 상세보기 오버레이 ==================== -->
+  <div id="div-detail-overlay" class="apt-detail-overlay hidden">
+    <div class="apt-detail-shell">
+      <div class="apt-detail-header">
+        <div class="apt-detail-h-left">
+          <button type="button" class="apt-detail-back" id="btn-close-div-detail" aria-label="뒤로">←</button>
+          <div class="dd-title-wrap">
+            <div class="apt-detail-title" id="dd-title">상세 내역</div>
+            <div class="dd-sub-line" id="dd-sub">올해 기준 · 세후</div>
+          </div>
+        </div>
+        <div class="apt-detail-h-tools">
+          <button type="button" class="apt-icon-btn" id="btn-dd-add-saving">+ 이자</button>
+          <button type="button" class="apt-icon-btn" id="btn-dd-add-div">+ 배당</button>
+        </div>
+      </div>
+      <div class="dd-month-strip" id="dd-month-strip"></div>
+      <div class="content-pad" style="padding-bottom:32px;">
+        <div class="dd-summary-strip" id="dd-summary-strip"></div>
+
+        <div class="section-header" style="margin-top:10px;">
+          <h2 class="section-title">적금·예금</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <button type="button" class="btn-outline" id="btn-add-saving-2" style="padding:4px 9px;font-size:0.7rem;">+ 이자 추가</button>
+            <span class="section-count" id="saving-count">0건</span>
+          </div>
+        </div>
+        <div id="saving-list"></div>
+
+        <div class="section-header" style="margin-top:16px;">
+          <h2 class="section-title">배당 종목</h2>
+          <span class="section-count" id="div-count">0개</span>
+        </div>
+        <div id="div-list"></div>
+        <div id="div-excluded-box"></div>
       </div>
     </div>
   </div>
