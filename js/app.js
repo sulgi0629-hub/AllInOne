@@ -231,6 +231,7 @@ if (!store.limits) store.limits = { isaPaid: 0, isaTotal: 0, isaOpenDate: "", ir
 if (!store.targetWeights) store.targetWeights = { "미국ETF": 50, "국내주식": 10, "배당주": 25, "코인": 10, "현금": 5 };
 if (!Array.isArray(store.history)) store.history = [];
 if (!Array.isArray(store.excludedDivAssetIds)) store.excludedDivAssetIds = [];
+if (!Array.isArray(store.excludedDcaAssetIds)) store.excludedDcaAssetIds = [];
 if (!Array.isArray(store.indices) || !store.indices.length) store.indices = DEFAULT_INDICES;
 store.assets = (store.assets || []).map((a) => ({ ...a, ticker: a.ticker || "" }));
 store.dividends = (store.dividends || []).map((v) => ({ ...v, account: v.account || "일반계좌", ticker: v.ticker || "", months: v.months || "ALL" }));
@@ -806,6 +807,7 @@ function isAssetDivEligible(a) {
 
 function syncAssetsToDividends() {
   if (!Array.isArray(store.excludedDivAssetIds)) store.excludedDivAssetIds = [];
+if (!Array.isArray(store.excludedDcaAssetIds)) store.excludedDcaAssetIds = [];
   if (!Array.isArray(store.dividends)) store.dividends = [];
   const assets = store.assets || [];
   const assetById = new Map(assets.map((a) => [a.id, a]));
@@ -916,20 +918,40 @@ function syncAssetsToDividends() {
 }
 
 
+function isAssetDcaEligible(a) {
+  return !!(a && a.type !== "현금" && a.type !== "적금·예금" && getAccountTaxType(a.account) !== "적금·예금");
+}
+
 function syncAssetsToDca() {
   if (!Array.isArray(store.dca)) store.dca = [];
+  if (!Array.isArray(store.excludedDcaAssetIds)) store.excludedDcaAssetIds = [];
   const assets = store.assets || [];
+  const assetById = new Map(assets.map((a) => [a.id, a]));
   let changed = false;
+
+  // 1) 삭제되었거나 비대상(현금·적금·예금)으로 바뀐 자산에 연결된 자동 적립 항목 자동 정리
+  const beforeLen = store.dca.length;
+  store.dca = store.dca.filter((d) => {
+    if (!d) return false;
+    if (!d.assetId) return true;
+    return isAssetDcaEligible(assetById.get(d.assetId));
+  });
+  if (store.dca.length !== beforeLen) changed = true;
+
+  const beforeExLen = store.excludedDcaAssetIds.length;
+  store.excludedDcaAssetIds = store.excludedDcaAssetIds.filter((id) => isAssetDcaEligible(assetById.get(id)));
+  if (store.excludedDcaAssetIds.length !== beforeExLen) changed = true;
+
+  // 2) 기존 적립 항목의 계좌·명의·종목명·티커 최신화
   store.dca.forEach((d) => {
-    if (!d) return;
     if (d.account && store.accountMeta && store.accountMeta[d.account]) {
       const o = getAccountOwner(d.account);
       if (d.owner !== o) { d.owner = o; changed = true; }
     }
-    let linked = d.assetId ? assets.find((a) => a.id === d.assetId) : null;
+    let linked = d.assetId ? assetById.get(d.assetId) : null;
     if (!linked) {
       const title = String(d.stock || d.name || "").trim().toLowerCase();
-      linked = assets.find((a) => a.account === d.account && (
+      linked = assets.find((a) => isAssetDcaEligible(a) && a.account === d.account && (
         (d.ticker && a.ticker && isSameTicker(d.ticker, a.ticker)) ||
         (title && String(a.name || "").trim().toLowerCase() === title)
       ));
@@ -943,6 +965,33 @@ function syncAssetsToDca() {
       if (linked.name && (d.stock !== linked.name || d.name !== linked.name)) { d.stock = linked.name; d.name = linked.name; changed = true; }
     }
   });
+
+  // 3) 새 계좌/기존 계좌에 추가된 보유 종목(주식·ETF·코인)을 자동 적립 탭에 자동 반영
+  const eligibleAssets = assets.filter(
+    (a) => isAssetDcaEligible(a) && !store.excludedDcaAssetIds.includes(a.id)
+  );
+  eligibleAssets.forEach((a) => {
+    const exists = store.dca.some((d) => d.assetId === a.id);
+    if (!exists) {
+      store.dca.push({
+        id: "da_" + a.id,
+        assetId: a.id,
+        owner: getAccountOwner(a.account),
+        account: a.account,
+        ticker: a.ticker || "",
+        stock: a.name,
+        name: a.name,
+        mode: "amount",
+        schedule: a.type === "코인" ? "매일 (365일)" : "매일 오전 8시",
+        daily: 0,
+        total: 0,
+        months: 12,
+        active: false
+      });
+      changed = true;
+    }
+  });
+
   return changed;
 }
 
@@ -1476,6 +1525,7 @@ function normalizeStore() {
   if (!Array.isArray(store.dividends)) store.dividends = [];
   if (!Array.isArray(store.history)) store.history = [];
   if (!Array.isArray(store.excludedDivAssetIds)) store.excludedDivAssetIds = [];
+if (!Array.isArray(store.excludedDcaAssetIds)) store.excludedDcaAssetIds = [];
   if (!store.limits) store.limits = { isaPaid: 0, isaTotal: 0, isaOpenDate: "", irpPaid: 0 };
   if (!store.targetWeights) store.targetWeights = { "미국ETF": 50, "국내주식": 10, "배당주": 25, "코인": 5, "현금": 10 };
   store.assets = store.assets.map((a) => ({ ...a, account: a.account || "일반계좌", ticker: a.ticker || "" }));
@@ -2041,7 +2091,7 @@ function renderAssets() {
 $("asset-search").oninput=renderAssets; $("asset-sort").onchange=renderAssets;
 ["asset-qty","asset-avg","asset-cur"].forEach(id=>{$(id).oninput=()=>{const q=Number($("asset-qty").value||0),av=Number($("asset-avg").value||0),cu=Number($("asset-cur").value||0);if(q>0&&cu>0)$("asset-amount").value=Math.round(q*cu);if(av>0&&cu>0)$("asset-pnl").value=(((cu-av)/av)*100).toFixed(1);};});
 window.editAsset=(id)=>{const a=store.assets.find(x=>x.id===id);if(!a)return;populateAccountSelects();$("asset-modal-title").textContent="보유 종목 수정";$("asset-edit-id").value=a.id;$("asset-account").value=a.account;$("asset-ticker").value=a.ticker||"";$("asset-name").value=a.name;$("asset-type").value=a.type;$("asset-qty").value=a.qty||"";$("asset-avg").value=a.avg||"";$("asset-cur").value=a.cur||"";$("asset-amount").value=a.amount;$("asset-pnl").value=a.pnlPct;updateAssetTickerStatus();$("ticker-results").classList.add("hidden");$("asset-modal").classList.remove("hidden");};
-window.deleteAsset=(id)=>{if(confirm("자산과 연결된 배당 항목을 함께 삭제하시겠습니까?")){store.assets=store.assets.filter(a=>a.id!==id);store.dividends=store.dividends.filter(v=>v.assetId!==id);store.excludedDivAssetIds=(store.excludedDivAssetIds||[]).filter(x=>x!==id);saveStore();}};
+window.deleteAsset=(id)=>{if(confirm("자산과 연결된 배당·자동적립 항목을 함께 삭제하시겠습니까?")){store.assets=store.assets.filter(a=>a.id!==id);store.dividends=store.dividends.filter(v=>v.assetId!==id);store.dca=store.dca.filter(d=>d.assetId!==id);store.excludedDivAssetIds=(store.excludedDivAssetIds||[]).filter(x=>x!==id);store.excludedDcaAssetIds=(store.excludedDcaAssetIds||[]).filter(x=>x!==id);saveStore();}};
 
 function populateDcaStockList(selectedAssetId) {
   const sel = $("dca-asset-pick");
@@ -2125,30 +2175,60 @@ function renderDca() {
   $("dca-count").textContent = `${f.length}개`;
   $("dca-summary-sub").textContent = `활성 정액 ${fmtKRW(amtSum)}${shrSum > 0 ? ` · 정주 ${Number(shrSum.toFixed(4))}주` : ""}`;
   const l = $("dca-list");
+  renderExcludedDcaBox();
   if (!f.length) { l.innerHTML = `<div class="empty-box">등록된 적립 내역이 없습니다.</div>`; return; }
   l.innerHTML = f.map((d) => {
     const isShares = d.mode === "shares";
     const title = d.stock || d.name || "종목 미지정";
-    const target = Math.max(0.0001, Number(d.daily || 0) * 30 * (Number(d.months || 12)));
-    const p = Math.min(100, Math.round((Number(d.total || 0) / target) * 100));
+    const dailyVal = Number(d.daily || 0);
+    const isUnset = dailyVal <= 0;
+    const target = isUnset ? 0 : Math.max(0.0001, dailyVal * 30 * (Number(d.months || 12)));
+    const p = isUnset ? 0 : Math.min(100, Math.round((Number(d.total || 0) / target) * 100));
     const totalTxt = isShares ? `${Number(Number(d.total || 0).toFixed(4))}주` : fmtKRW(d.total);
-    const dailyTxt = isShares ? `${Number(Number(d.daily || 0).toFixed(4))}주` : fmtKRW(d.daily);
+    const dailyTxt = isUnset ? "미설정" : (isShares ? `${Number(dailyVal.toFixed(4))}주` : fmtKRW(dailyVal));
     const modeBadge = isShares ? `<span class="acc-badge" style="background:#fef3c7;color:#92400e;">일정 주</span>` : `<span class="acc-badge">일정 금액</span>`;
+    const linkBadge = `<span class="div-link-badge ${d.assetId ? "linked" : "manual"}">${d.assetId ? "연동" : "수동"}</span>`;
     const linkedA = (d.assetId ? (store.assets || []).find((a) => a.id === d.assetId) : null) || (store.assets || []).find((a) => a.account === d.account && a.name === title) || (store.assets || []).find((a) => a.name === title);
     const dcaStyle = getStockCardStyle(title, linkedA ? linkedA.ticker : "", linkedA ? linkedA.type : "");
+    const footLbl = isUnset ? "적립금 미설정 · [수정] 눌러 설정" : `달성률 ${p}% · 상세 ▾`;
     return `<div class="dca-card stock-themed ${d.active ? '' : 'paused'}" id="card-${d.id}" style="${dcaStyle}">` +
       `<div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${title}</div>` +
-      `<div class="dca-sub">${getOwnerBadgeHtml(getItemOwner(d))}<span class="acc-badge">${d.account.replace(/^와이프 · /, "")}</span>${modeBadge}${d.schedule}</div></div>` +
+      `<div class="dca-sub">${getOwnerBadgeHtml(getItemOwner(d))}<span class="acc-badge">${d.account.replace(/^와이프 · /, "")}</span>${linkBadge}${modeBadge}${d.schedule}</div></div>` +
       `<label class="toggle-switch"><input type="checkbox" ${d.active ? 'checked' : ''} onchange="toggleDca('${d.id}',this.checked)"/><span class="toggle-slider"></span></label></div>` +
       `<div class="dca-metrics"><div><div class="dca-m-label">누적</div><div class="dca-m-val">${totalTxt}</div></div>` +
       `<div><div class="dca-m-label">1회 적립</div><div class="dca-m-val">${dailyTxt}</div></div>` +
       `<div><div class="dca-m-label">기간</div><div class="dca-m-val">${d.months}개월</div></div></div>` +
       `<div class="progress-track"><div class="progress-fill" style="width:${p}%"></div></div>` +
-      `<div class="dca-foot"><span class="foot-toggle" onclick="document.getElementById('card-${d.id}').classList.toggle('open')">달성률 ${p}% · 상세 ▾</span>` +
+      `<div class="dca-foot"><span class="foot-toggle" onclick="${isUnset ? `editDca('${d.id}')` : `document.getElementById('card-${d.id}').classList.toggle('open')`}">${footLbl}</span>` +
       `<span class="row-btns"><button class="btn-edit" onclick="editDca('${d.id}')">수정</button><button class="btn-del" onclick="deleteDca('${d.id}')">삭제</button></span></div>` +
-      `<div class="dca-detail">• 방식: <b>${isShares ? "일정 주 (수량)" : "일정 금액 (원)"}</b> · 목표(${d.months}개월): ${isShares ? `${Number(target.toFixed(2))}주` : fmtKRW(Math.round(target))}</div></div>`;
+      `<div class="dca-detail">• 방식: <b>${isShares ? "일정 주 (수량)" : "일정 금액 (원)"}</b> · 목표(${d.months}개월): ${isUnset ? "미설정" : (isShares ? `${Number(target.toFixed(2))}주` : fmtKRW(Math.round(target)))}</div></div>`;
   }).join("");
 }
+
+function renderExcludedDcaBox() {
+  const box = $("dca-excluded-box");
+  if (!box) return;
+  const exIds = Array.isArray(store.excludedDcaAssetIds) ? store.excludedDcaAssetIds : [];
+  const exAssets = exIds.map((id) => (store.assets || []).find((a) => a.id === id)).filter((a) => a && isAssetDcaEligible(a));
+  if (!exAssets.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="div-excluded-box">` +
+    `<div class="div-ex-head"><span>자동 적립에서 제외된 보유 종목 (${exAssets.length}건)</span>` +
+    `<button type="button" class="btn-restore" onclick="restoreAllExcludedDcas()">전체 복원</button></div>` +
+    exAssets.map((a) => `<div class="div-ex-item"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getOwnerBadgeHtml(getItemOwner(a))}${a.name} <span style="color:var(--text-muted);font-weight:600;">(${a.account.replace(/^와이프 · /, "")})</span></span><button type="button" class="btn-restore" onclick="restoreExcludedDca('${a.id}')">복원</button></div>`).join("") +
+    `</div>`;
+}
+window.restoreExcludedDca = (assetId) => {
+  store.excludedDcaAssetIds = (store.excludedDcaAssetIds || []).filter((id) => id !== assetId);
+  syncAssetsToDca();
+  saveStore();
+  showToast("자동 적립 목록에 다시 추가되었습니다.");
+};
+window.restoreAllExcludedDcas = () => {
+  store.excludedDcaAssetIds = [];
+  syncAssetsToDca();
+  saveStore();
+  showToast("제외된 보유 종목을 모두 자동 적립에 복원했습니다.");
+};
 window.editDca=(id)=>{
   const d=store.dca.find(x=>x.id===id);
   if(!d)return;
@@ -2169,8 +2249,29 @@ window.editDca=(id)=>{
   $("dca-months").value=d.months;
   $("dca-modal").classList.remove("hidden");
 };
-window.toggleDca=(id,c)=>{const it=store.dca.find(d=>d.id===id);if(it){it.active=c;saveStore();}};
-window.deleteDca=(id)=>{if(confirm("삭제하시겠습니까?")){store.dca=store.dca.filter(d=>d.id!==id);saveStore();}};
+window.toggleDca=(id,c)=>{
+  const it=store.dca.find(d=>d.id===id);
+  if(!it)return;
+  if(c&&Number(it.daily||0)<=0){
+    renderDca();
+    showToast("1회 적립 금액/수량을 먼저 설정해 주세요.");
+    editDca(id);
+    return;
+  }
+  it.active=c;
+  saveStore();
+};
+window.deleteDca=(id)=>{
+  const target=store.dca.find(d=>d.id===id);
+  if(!target)return;
+  const msg=target.assetId
+    ? `'${target.stock||target.name}'은(는) 자산 탭과 연동된 종목입니다.\n자동 적립 목록에서만 제외할까요? (하단 '복원' 버튼으로 언제든 되살릴 수 있습니다)`
+    : "이 자동 적립 항목을 삭제하시겠습니까?";
+  if(!confirm(msg))return;
+  if(target.assetId&&!store.excludedDcaAssetIds.includes(target.assetId))store.excludedDcaAssetIds.push(target.assetId);
+  store.dca=store.dca.filter(d=>d.id!==id);
+  saveStore();
+};
 
 function parsePayMonths(s){if(!s||s.trim().toUpperCase()==="ALL")return[1,2,3,4,5,6,7,8,9,10,11,12];return s.split(",").map(x=>Number(x.trim())).filter(n=>n>=1&&n<=12);}
 function getMaturityDday(dateStr) {
@@ -3345,7 +3446,7 @@ $("btn-save-dca").onclick=()=>{
     active:true
   };
   if(!o.assetId)delete o.assetId;
-  if(id){const i=store.dca.findIndex(x=>x.id===id);if(i>-1){o.active=store.dca[i].active;store.dca[i]=o;}}
+  if(id){const i=store.dca.findIndex(x=>x.id===id);if(i>-1){const wasUnset=Number(store.dca[i].daily||0)<=0;o.active=wasUnset?true:store.dca[i].active;store.dca[i]=o;}}
   else store.dca.unshift(o);
   $("dca-modal").classList.add("hidden");
   saveStore();
@@ -3411,8 +3512,114 @@ function openSettings(){$("input-url").value=cfg.url||"";$("input-token").value=
 $("btn-open-settings").onclick=openSettings;$("btn-close-cfg").onclick=()=>$("settings-modal").classList.add("hidden");
 $("btn-save-cfg").onclick=()=>{cfg={url:$("input-url").value.trim(),token:$("input-token").value.trim(),fxRate:Number($("input-fx").value||1390),molitKey:$("input-molit-key").value.trim()};localStorage.setItem(CFG_KEY,JSON.stringify(cfg));$("settings-modal").classList.add("hidden");renderAll();showToast("저장 완료");};
 $("btn-test-conn").onclick=pullFromSheet;$("btn-push-conn").onclick=()=>pushToSheet(false);
-$("btn-export-json").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(store,null,2)],{type:"application/json"}));a.download=`myhub-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();};
-$("btn-import-json").onclick=()=>$("file-import-json").click();$("file-import-json").onchange=(e)=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{store=JSON.parse(r.result);normalizeStore();syncAssetsToDividends();syncAssetsToDca();saveStore();showToast("복원 완료");}catch{showToast("잘못된 파일");}};r.readAsText(f);};
+function copyTextSafe(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopyText(text));
+  }
+  return Promise.resolve(fallbackCopyText(text));
+}
+function fallbackCopyText(text) {
+  try {
+    const ta = $("backup-json-text");
+    if (ta) {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      return document.execCommand("copy");
+    }
+  } catch (e) {}
+  return false;
+}
+function applyBackupJsonString(rawText) {
+  const txt = String(rawText || "").trim();
+  if (!txt) return showToast("복원할 백업 데이터를 입력하거나 파일을 선택하세요.");
+  try {
+    const parsed = JSON.parse(txt);
+    if (!parsed || typeof parsed !== "object" || (!Array.isArray(parsed.assets) && !Array.isArray(parsed.accounts))) {
+      return showToast("올바른 My All In One 백업 형식이 아닙니다.");
+    }
+    store = parsed;
+    normalizeStore();
+    syncAssetsToDividends();
+    syncAssetsToDca();
+    saveStore();
+    $("backup-modal").classList.add("hidden");
+    $("settings-modal").classList.add("hidden");
+    showToast("데이터 복원 완료!");
+  } catch (e) {
+    showToast("JSON 형식이 올바르지 않습니다. 전체 텍스트가 복사되었는지 확인하세요.");
+  }
+}
+$("btn-export-json").onclick = () => {
+  const jsonStr = JSON.stringify(store, null, 2);
+  $("backup-modal-title").textContent = "데이터 백업 (복사 · 공유 · 저장)";
+  $("backup-modal-desc").textContent = "아래 백업 데이터가 자동으로 복사됩니다. 카카오톡(나에게 보내기)이나 메모장에 붙여넣어 보관하세요.";
+  $("backup-json-text").value = jsonStr;
+  $("backup-json-text").readOnly = true;
+  $("backup-export-actions").classList.remove("hidden");
+  $("backup-import-actions").classList.add("hidden");
+  $("backup-modal").classList.remove("hidden");
+  copyTextSafe(jsonStr).then((ok) => {
+    if (ok) showToast("백업 데이터가 클립보드에 자동 복사되었습니다!");
+  });
+};
+$("btn-backup-copy").onclick = () => {
+  const txt = $("backup-json-text").value;
+  copyTextSafe(txt).then((ok) => showToast(ok ? "클립보드에 복사되었습니다! 메모장/카톡에 붙여넣으세요." : "텍스트를 길게 눌러 전체 선택 후 복사해 주세요."));
+};
+$("btn-backup-share").onclick = async () => {
+  const txt = $("backup-json-text").value;
+  const fname = `myhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  if (navigator.share) {
+    try {
+      const file = new File([txt], fname, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: "My All In One 백업", files: [file] });
+        return;
+      }
+      await navigator.share({ title: "My All In One 백업", text: txt });
+      return;
+    } catch (e) {}
+  }
+  copyTextSafe(txt).then(() => showToast("공유 미지원 환경: 클립보드에 복사되었습니다."));
+};
+$("btn-backup-download").onclick = () => {
+  try {
+    const txt = $("backup-json-text").value;
+    const blob = new Blob([txt], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `myhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast("파일 저장을 요청했습니다. (APK에서 미지원 시 [복사하기] 이용)");
+  } catch (e) {
+    showToast("파일 저장 미지원: [복사하기] 버튼을 이용해 주세요.");
+  }
+};
+$("btn-import-json").onclick = () => {
+  $("backup-modal-title").textContent = "데이터 복원 (붙여넣기 · 파일)";
+  $("backup-modal-desc").textContent = "복사해 둔 백업 텍스트를 아래에 붙여넣고 [텍스트로 복원]을 누르거나, [파일 선택]으로 .json 파일을 불러오세요.";
+  $("backup-json-text").value = "";
+  $("backup-json-text").readOnly = false;
+  $("backup-export-actions").classList.add("hidden");
+  $("backup-import-actions").classList.remove("hidden");
+  $("backup-modal").classList.remove("hidden");
+};
+$("btn-backup-apply-text").onclick = () => applyBackupJsonString($("backup-json-text").value);
+$("btn-backup-pick-file").onclick = () => $("file-import-json").click();
+$("btn-close-backup").onclick = () => $("backup-modal").classList.add("hidden");
+$("file-import-json").onchange = (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => applyBackupJsonString(r.result);
+  r.readAsText(f);
+  e.target.value = "";
+};
 $("btn-reset-data").onclick=()=>{if(confirm("초기화하시겠습니까?")){ownerFilter="ALL";assetFilterType="ALL";dcaFilterType="ALL";divFilterType="ALL";assetFilterAccount="ALL";dcaFilterAccount="ALL";divFilterAccount="ALL";selectedTmKey="";store=JSON.parse(JSON.stringify(INITIAL_STORE));normalizeStore();syncAssetsToDividends();syncAssetsToDca();saveStore();}};
 document.querySelectorAll(".nav-btn[data-tab]").forEach((b)=>b.onclick=()=>switchTab(b.dataset.tab));document.querySelectorAll("[data-go]").forEach((b)=>b.onclick=()=>switchTab(b.dataset.go));
 $("btn-net-mode").onclick=()=>{if(ownerFilter!=="ALL"){showToast("순자산/총자산 전환은 [부부 통합] 화면에서 지원됩니다.");return;}const order=["net","gross","fin"];netMode=order[(order.indexOf(netMode)+1)%order.length];localStorage.setItem(NET_MODE_KEY,netMode);renderHome();};$("btn-home-go-re").onclick=()=>switchTab("realestate");$("btn-home-go-div").onclick=()=>switchTab("dividends");window.openRepaymentModalFromHome=()=>{switchTab("realestate");$("btn-add-repayment").click();};$("btn-currency").onclick=()=>{currency=currency==="KRW"?"USD":"KRW";$("btn-currency").textContent=currency;renderAll();};$("btn-toggle-view").onclick=()=>{isGridView=!isGridView;$("btn-toggle-view").textContent=isGridView?"히트맵 ▴":"히트맵 ▾";renderAssets();};
