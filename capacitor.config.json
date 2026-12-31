@@ -1,1 +1,1 @@
-{ "appId": "com.myhub.asset", "appName": "My All In One APP", "webDir": "www", "server": { "androidScheme": "https" } }
+{ "appId": "com.myhub.asset", "appName": "자산 관리 어플", "webDir": "www", "server": { "androidScheme": "https" } }

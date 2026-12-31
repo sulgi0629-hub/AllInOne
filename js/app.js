@@ -293,8 +293,8 @@ let editingAccountName = "";
 const NET_MODE_KEY = "myhub_net_mode_v1";
 let netMode = localStorage.getItem(NET_MODE_KEY) || "net";
 let ownerFilter = "ALL"; // ALL | 나 | 와이프
-let assetFilterType = "ALL", dcaFilterType = "ALL", divFilterType = "ALL";
-let assetFilterAccount = "ALL", dcaFilterAccount = "ALL", divFilterAccount = "ALL";
+let assetFilterType = "ALL", heatmapFilterType = "ALL", dcaFilterType = "ALL", divFilterType = "ALL";
+let assetFilterAccount = "ALL", heatmapFilterAccount = "ALL", dcaFilterAccount = "ALL", divFilterAccount = "ALL";
 let activeLimitOwner = "나";
 const LIMITS_EXP_KEY = "myhub_limits_expanded_v1";
 let limitsExpanded = localStorage.getItem(LIMITS_EXP_KEY) === "true";
@@ -304,14 +304,14 @@ function saveStore() { recordHistorySnapshot(); recordCurrentYearDivSnapshot(); 
 function recordHistorySnapshot() {
   const fin = (store.assets || []).reduce((s, a) => s + Number(a.amount || 0), 0);
   const re = store.realEstate || {};
-  const reCur = (re.apartments || []).filter((a) => (a.role || "owned") !== "watch").reduce((s, a) => s + Number(a.currentPrice || a.buyPrice || 0), 0);
+  const reCur = (re.apartments || []).filter((a) => (a.role || "owned") !== "watch").reduce((s, a) => s + getEffectiveAptValuation(a).price, 0);
   const remain = Number((re.mortgage && re.mortgage.remainingBalance) || 0);
   const net = fin + reCur - remain;
   const today = new Date().toISOString().slice(0, 10);
   const existing = store.history.find((h) => h.date === today);
   if (existing) { existing.value = net; existing.finValue = fin; existing.reEquity = reCur - remain; }
   else store.history.push({ date: today, value: net, finValue: fin, reEquity: reCur - remain });
-  if (store.history.length > 30) store.history = store.history.slice(-30);
+  if (store.history.length > 365) store.history = store.history.slice(-365);
 }
 function fmtMoney(krw) { return currency === "USD" ? "$" + Math.round(krw / (cfg.fxRate || 1390)).toLocaleString() : "₩" + Math.round(krw).toLocaleString(); }
 function fmtKRW(krw) { return "₩" + Math.round(krw).toLocaleString(); }
@@ -320,8 +320,8 @@ function gasUrl(params) { const sep = cfg.url.includes("?") ? "&" : "?"; const q
 
 // ==================== 시장 지수 2x4 스위스 그리드 + SVG 스파크라인 ====================
 function buildSparkSvg(arr, isUp) {
-  const strokeColor = isUp ? "#2563eb" : "#dc2626";
-  const fillColor = isUp ? "rgba(37, 99, 235, 0.14)" : "rgba(220, 38, 38, 0.14)";
+  const strokeColor = isUp ? "#dc2626" : "#2563eb";
+  const fillColor = isUp ? "rgba(220, 38, 38, 0.14)" : "rgba(37, 99, 235, 0.14)";
   if (!arr || arr.length < 2) {
     return `<svg class="idx-spark" viewBox="0 0 100 26" preserveAspectRatio="none"><line x1="0" y1="13" x2="100" y2="13" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/></svg>`;
   }
@@ -1269,6 +1269,7 @@ document.querySelectorAll("[data-drawer-tab]").forEach((btn) => btn.onclick = ()
 $("dr-indices").onclick = () => { closeDrawer(); refreshIndices(); };
 $("dr-prices").onclick = () => { closeDrawer(); refreshPrices(); };
 $("dr-dividends").onclick = () => { closeDrawer(); refreshDividends(false); };
+if ($("dr-returns")) $("dr-returns").onclick = () => { closeDrawer(); openReturnsCompareModal(); };
 $("dr-rebal").onclick = () => { closeDrawer(); openRebalModal(); };
 $("dr-limits").onclick = () => { closeDrawer(); openLimitsModal(); };
 $("dr-accounts").onclick = () => { closeDrawer(); openAccountsModal(); };
@@ -1282,7 +1283,7 @@ function applyTheme(dark) { document.body.classList.toggle("dark", dark); $("btn
 applyTheme(localStorage.getItem(THEME_KEY) === "dark");
 $("btn-theme").onclick = () => applyTheme(!document.body.classList.contains("dark"));
 
-function switchTab(tab) { closeDivDetail(); if (tab === "dividends") divYearOffset = 0; ["home","assets","dca","dividends","realestate"].forEach((t)=>$("view-"+t).classList.toggle("hidden",t!==tab)); document.querySelectorAll(".nav-btn[data-tab]").forEach((b)=>b.classList.toggle("active",b.dataset.tab===tab)); renderAll(); }
+function switchTab(tab) { closeDivDetail(); if (tab === "dividends") divYearOffset = 0; ["home","assets","heatmap","dca","dividends","realestate"].forEach((t)=>{ const el=$("view-"+t); if(el) el.classList.toggle("hidden",t!==tab); }); document.querySelectorAll(".nav-btn[data-tab]").forEach((b)=>b.classList.toggle("active",b.dataset.tab===tab)); document.querySelectorAll("[data-drawer-tab]").forEach((b)=>b.classList.toggle("active",b.dataset.drawerTab===tab)); renderAll(); }
 function populateAccountSelects() {
   const opts = (store.accounts || []).map((a) => {
     const m = getAccountMeta(a);
@@ -1300,12 +1301,13 @@ function setOwnerFilter(nextOwner) {
   ownerFilter = nextOwner;
   // Reset account selection if it doesn't belong to the selected owner
   if (assetFilterAccount !== "ALL" && !getFilteredAccounts(ownerFilter, assetFilterType).includes(assetFilterAccount)) assetFilterAccount = "ALL";
+  if (heatmapFilterAccount !== "ALL" && !getFilteredAccounts(ownerFilter, heatmapFilterType).includes(heatmapFilterAccount)) heatmapFilterAccount = "ALL";
   if (dcaFilterAccount !== "ALL" && !getFilteredAccounts(ownerFilter, dcaFilterType).includes(dcaFilterAccount)) dcaFilterAccount = "ALL";
   if (divFilterAccount !== "ALL" && !getFilteredAccounts(ownerFilter, divFilterType).includes(divFilterAccount)) divFilterAccount = "ALL";
   renderAll();
 }
 function renderOwnerSwitchers() {
-  ["home-owner-switch", "asset-owner-switch", "dca-owner-switch", "div-owner-switch"].forEach((id) => {
+  ["home-owner-switch", "asset-owner-switch", "heatmap-owner-switch", "dca-owner-switch", "div-owner-switch"].forEach((id) => {
     const box = $(id);
     if (!box) return;
     box.querySelectorAll("[data-owner]").forEach((btn) => {
@@ -1605,7 +1607,7 @@ function calcTotals(forcedOwner) {
   const apts = (re.apartments || []).filter((a) => (a.role || "owned") !== "watch");
   const mg = re.mortgage || {};
   const reps = [...(re.repayments || [])].sort((a, b) => String(b.month || "").localeCompare(String(a.month || "")));
-  const reCurTotal = apts.reduce((s, a) => s + Number(a.currentPrice || a.buyPrice || 0), 0);
+  const reCurTotal = apts.reduce((s, a) => s + getEffectiveAptValuation(a).price, 0);
   const reBuyTotal = apts.reduce((s, a) => s + Number(a.buyPrice || 0), 0);
   const rePnl = reCurTotal - reBuyTotal;
   const mortgageRemain = Number(mg.remainingBalance || 0);
@@ -1647,23 +1649,91 @@ function renderHome() {
   } else {
     $("hero-asset-breakdown").textContent = `${ownerFilter} 보유 금융자산 ${fmtKRW(t.finAsset)} · 배당 ${fmtKRW(t.monthlyDivAfter)} + 이자 ${fmtKRW(t.monthlyIntAfter)}/월`;
   }
-  const retEl = $("metric-return-pct"), profEl = $("metric-profit");
-  retEl.textContent = `${t.totalPct >= 0 ? "+" : ""}${t.totalPct.toFixed(1)}%`;
-  retEl.className = `metric-val ${t.totalPct > 0 ? "up" : (t.totalPct < 0 ? "down" : "")}`;
-  profEl.textContent = `${t.totalProfit >= 0 ? "+" : ""}${fmtMoney(t.totalProfit)}`;
-  profEl.className = `metric-val ${t.totalProfit > 0 ? "up" : (t.totalProfit < 0 ? "down" : "")}`;
-  $("metric-dividend").textContent = fmtMoney(t.monthlyIncomeAfter);
-  $("metric-dca").textContent = t.dailyDcaShares > 0 ? `${fmtMoney(t.dailyDca)} · ${Number(t.dailyDcaShares.toFixed(2))}주` : fmtMoney(t.dailyDca);
+  // 오늘의 자산 증감 (실시간 일간 등락률 기준, 미조회 시 전일 순자산 기록 기준)
+  const todayEl = $("hero-today-change");
+  if (todayEl) {
+    const scopedAssets = ownerFilter === "ALL" ? (store.assets || []) : (store.assets || []).filter((a) => getItemOwner(a) === ownerFilter);
+    let dayDiff = 0, dayBase = 0, hasDayData = false;
+    scopedAssets.forEach((a) => {
+      if (typeof a.dayChgPct === "number" && !isNaN(a.dayChgPct) && Number(a.amount || 0) > 0) {
+        const amt = Number(a.amount);
+        const prevAmt = amt / (1 + a.dayChgPct / 100);
+        dayDiff += (amt - prevAmt);
+        dayBase += prevAmt;
+        hasDayData = true;
+      }
+    });
+    if (hasDayData) {
+      const pct = dayBase > 0 ? (dayDiff / dayBase) * 100 : 0;
+      const sign = dayDiff >= 0 ? "+" : "";
+      todayEl.textContent = `오늘의 자산 증감 ${sign}${fmtMoney(dayDiff)} (${sign}${pct.toFixed(2)}%)`;
+      todayEl.className = `hero-today-change ${dayDiff > 0 ? "up" : (dayDiff < 0 ? "down" : "")}`;
+    } else if (ownerFilter === "ALL" && (store.history || []).length >= 2) {
+      const hSorted = [...store.history].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const prevH = hSorted[hSorted.length - 2], curH = hSorted[hSorted.length - 1];
+      const hDiff = Number(curH.value || 0) - Number(prevH.value || 0);
+      const hPct = Number(prevH.value || 0) > 0 ? (hDiff / Number(prevH.value)) * 100 : 0;
+      const sign = hDiff >= 0 ? "+" : "";
+      todayEl.textContent = `전일 대비 순자산 ${sign}${fmtMoney(hDiff)} (${sign}${hPct.toFixed(2)}%)`;
+      todayEl.className = `hero-today-change ${hDiff > 0 ? "up" : (hDiff < 0 ? "down" : "")}`;
+    } else {
+      todayEl.textContent = "오늘의 자산 증감 · [시세 갱신 ↻] 시 자동 계산";
+      todayEl.className = "hero-today-change";
+    }
+  }
+  // 오늘의 투자 요약: 오늘의 평가손익 + 3대 지수별(S&P500 · 나스닥 · 다우) 보유 자산 일간 변동
+  const scopedForToday = (ownerFilter === "ALL" ? (store.assets || []) : (store.assets || []).filter((a) => getItemOwner(a) === ownerFilter))
+    .filter((a) => a && a.type !== "현금" && a.type !== "적금·예금");
+  let tdDiff = 0, tdBase = 0;
+  const idxStats = {
+    "S&P500": { diff: 0, base: 0, cnt: 0 },
+    "나스닥": { diff: 0, base: 0, cnt: 0 },
+    "다우":   { diff: 0, base: 0, cnt: 0 }
+  };
+  scopedForToday.forEach((a) => {
+    const amt = Number(a.amount || 0);
+    if (amt <= 0) return;
+    const grp = getAssetIndexGroup(a);
+    if (idxStats[grp]) idxStats[grp].cnt++;
+    if (typeof a.dayChgPct === "number" && !isNaN(a.dayChgPct)) {
+      const prevAmt = amt / (1 + a.dayChgPct / 100);
+      const diff = amt - prevAmt;
+      tdDiff += diff;
+      tdBase += prevAmt;
+      if (idxStats[grp]) {
+        idxStats[grp].diff += diff;
+        idxStats[grp].base += prevAmt;
+      }
+    }
+  });
+  const setDeltaMetric = (el, diff, base, cnt, emptyLbl) => {
+    if (!el) return;
+    if (base > 0) {
+      const pct = (diff / base) * 100;
+      const sgn = diff >= 0 ? "+" : "";
+      el.textContent = `${sgn}${fmtManShort(diff)} (${sgn}${pct.toFixed(2)}%)`;
+      el.className = `metric-val ${diff > 0 ? "up" : (diff < 0 ? "down" : "")}`;
+    } else if (cnt > 0) {
+      el.textContent = "시세 갱신 필요";
+      el.className = "metric-val";
+    } else {
+      el.textContent = emptyLbl || "보유 없음";
+      el.className = "metric-val";
+    }
+  };
+  setDeltaMetric($("metric-return-pct"), tdDiff, tdBase, scopedForToday.length, "보유 종목 없음");
+  setDeltaMetric($("metric-profit"), idxStats["S&P500"].diff, idxStats["S&P500"].base, idxStats["S&P500"].cnt, "보유 없음");
+  setDeltaMetric($("metric-dividend"), idxStats["나스닥"].diff, idxStats["나스닥"].base, idxStats["나스닥"].cnt, "보유 없음");
+  setDeltaMetric($("metric-dca"), idxStats["다우"].diff, idxStats["다우"].base, idxStats["다우"].cnt, "보유 없음");
+
   renderIndices();
   const hist = store.history.slice(-7);
   if (hist.length > 0) {
     const vals = hist.map((h) => Math.max(0, Number(h.value || 0)));
     const maxV = Math.max(1, ...vals);
     $("mini-bars").innerHTML = vals.map((v, i) => `<i class="${i === vals.length - 1 ? "hi" : ""}" style="height:${Math.max(18, Math.round((v / maxV) * 100))}%"></i>`).join("");
-    $("chart-label").textContent = `순자산 히스토리 (${hist.length}일 기록)`;
+    $("chart-label").textContent = `순자산 변동 추이 (${store.history.length}일 기록) ›`;
   }
-  const cTaxBox = $("home-couple-tax-box");
-  if (cTaxBox) cTaxBox.innerHTML = buildCoupleTaxCardHtml(true);
 
   const reBox = $("home-re-summary");
   if (reBox) {
@@ -1894,9 +1964,9 @@ function buildTreemapItems(filteredAssets) {
   }));
 }
 
-window.setTreemapMetric = (m) => { treemapMetric = m; renderAssets(); };
-window.setTreemapGroup = (g) => { treemapGroup = g; selectedTmKey = ""; renderAssets(); };
-window.selectTreemapTile = (k) => { selectedTmKey = k; renderAssets(); };
+window.setTreemapMetric = (m) => { treemapMetric = m; renderHeatmapPage(); };
+window.setTreemapGroup = (g) => { treemapGroup = g; selectedTmKey = ""; renderHeatmapPage(); };
+window.selectTreemapTile = (k) => { selectedTmKey = k; renderHeatmapPage(); };
 
 function renderAssetsTreemap(container, filteredAssets, totalAmt) {
   const items = buildTreemapItems(filteredAssets);
@@ -2057,23 +2127,11 @@ function renderAssets() {
   });
   const activeIdxEntries = INDEX_ALLOC_ORDER.map((k) => [k, idxMap[k] || 0]).filter(([, v]) => v > 0);
   $("asset-alloc-box").innerHTML =
-    `<div style="font-size:0.74rem;font-weight:800;color:var(--text-muted);">지수별 비중 (3대 지수 · 적금 · 기타)</div>` +
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px;"><span style="font-size:0.74rem;font-weight:800;color:var(--text-muted);">지수별 비중 (3대 지수 · 적금 · 기타)</span><button type="button" class="section-link" style="font-size:0.72rem;padding:0;" onclick="openReturnsCompareModal()">수익률 비교 ›</button></div>` +
     `<div class="alloc-bar">${activeIdxEntries.map(([k, v]) => `<div style="width:${fs ? (v / fs) * 100 : 0}%;background:${INDEX_ALLOC_COLORS[k] || "#64748b"};"></div>`).join("")}</div>` +
     `<div class="alloc-legend">${activeIdxEntries.map(([k, v]) => `<span><i class="alloc-dot" style="background:${INDEX_ALLOC_COLORS[k] || "#64748b"}"></i>${k} ${fs ? Math.round((v / fs) * 100) : 0}%</span>`).join("") || "데이터 없음"}</div>`;
 
-  // 주식 전용 지수별 히트맵 (기본 표시 · 상단 [히트맵] 버튼으로 접기/펼치기)
-  const hmBox = $("asset-heatmap-box");
-  const togBtn = $("btn-toggle-view");
-  if (togBtn) togBtn.textContent = isGridView ? "히트맵 ▴" : "히트맵 ▾";
-  if (hmBox) {
-    if (isGridView && f.length) {
-      hmBox.classList.remove("hidden");
-      renderAssetsTreemap(hmBox, f, fs);
-    } else {
-      hmBox.classList.add("hidden");
-      hmBox.innerHTML = "";
-    }
-  }
+
 
   const w = $("asset-list");
   if (!f.length) { w.className = ""; w.innerHTML = `<div class="empty-box">조건에 맞는 종목이 없습니다.</div>`; return; }
@@ -2082,12 +2140,43 @@ function renderAssets() {
   w.className = "";
   w.innerHTML = f.map((a) => {
     const o = getItemOwner(a);
+    const idxGrp = getAssetIndexGroup(a);
+    const idxCol = INDEX_ALLOC_COLORS[idxGrp] || "#64748b";
+    const avatarTxt = a.ticker
+      ? a.ticker.replace(/\.(KS|KQ)$/i, "").replace(/^KRW-/i, "").slice(0, 4)
+      : a.name.replace(/\s+/g, "").slice(0, 2);
     const dayBadge = (typeof a.dayChgPct === "number" && !isNaN(a.dayChgPct))
-      ? ` · 일간 ${a.dayChgPct > 0 ? "+" : ""}${a.dayChgPct.toFixed(1)}%`
+      ? ` · 오늘 ${a.dayChgPct > 0 ? "+" : ""}${a.dayChgPct.toFixed(1)}%`
       : "";
-    return `<div class="dca-card stock-themed" style="${getStockCardStyle(a.name, a.ticker, a.type)}"><div class="dca-top"><div class="card-title-wrap"><div class="dca-name single-line"><span class="stock-color-dot"></span>${a.name}</div><div class="dca-sub">${getOwnerBadgeHtml(o)}<span class="acc-badge">${a.account.replace(/^와이프 · /, "")}</span>${a.type}${a.ticker ? ` · ${a.ticker}` : ""}${nc[a.name] > 1 ? ` · 분산 ${nc[a.name]}계좌` : ""}</div></div></div><div class="asset-val-row"><div class="asset-amount">${fmtMoney(a.amount)}</div><div class="pnl-pill ${a.pnlPct >= 0 ? "up" : "down"}">${a.pnlPct >= 0 ? "+" : ""}${Number(a.pnlPct).toFixed(1)}%</div></div><div class="dca-foot"><span class="foot-meta">${a.qty > 0 ? `${a.qty}주 · 평단 ${fmtKRW(a.avg)}` : (a.ticker || a.account)}${dayBadge}</span><span class="row-btns"><button class="btn-edit" onclick="editAsset('${a.id}')">수정</button><button class="btn-del" onclick="deleteAsset('${a.id}')">삭제</button></span></div></div>`;
+    return `<div class="dca-card stock-themed" style="${getStockCardStyle(a.name, a.ticker, a.type)}">` +
+      `<div class="dca-top"><div class="asset-card-head">` +
+      `<div class="asset-avatar">${avatarTxt}</div>` +
+      `<div class="card-title-wrap">` +
+      `<div class="dca-name single-line">${a.name}</div>` +
+      `<div class="dca-sub"><span class="idx-chip-tag" style="background:${idxCol};">${idxGrp}</span>${getOwnerBadgeHtml(o)}<span class="acc-badge">${a.account.replace(/^와이프 · /, "")}</span>${nc[a.name] > 1 ? ` · ${nc[a.name]}계좌` : ""}</div>` +
+      `</div></div></div>` +
+      `<div class="asset-val-row"><div class="asset-amount">${fmtMoney(a.amount)}</div><div class="pnl-pill ${a.pnlPct >= 0 ? "up" : "down"}">${a.pnlPct >= 0 ? "+" : ""}${Number(a.pnlPct).toFixed(1)}%</div></div>` +
+      `<div class="dca-foot"><span class="foot-meta">${a.qty > 0 ? `${a.qty}주 · 평단 ${fmtKRW(a.avg)}` : (a.ticker || a.account)}${dayBadge}</span><span class="row-btns"><button class="btn-edit" onclick="editAsset('${a.id}')">수정</button><button class="btn-del" onclick="deleteAsset('${a.id}')">삭제</button></span></div>` +
+      `</div>`;
   }).join("");
 }
+
+function renderHeatmapPage() {
+  renderTypeTabs("heatmap-type-tabs", heatmapFilterType, (t) => { heatmapFilterType = t; heatmapFilterAccount = "ALL"; renderHeatmapPage(); });
+  renderAccountTabs("heatmap-account-tabs", heatmapFilterAccount, heatmapFilterType, (acc) => { heatmapFilterAccount = acc; renderHeatmapPage(); });
+  const box = $("heatmap-page-box");
+  if (!box) return;
+  const f = (store.assets || []).filter((a) => {
+    const m = getAccountMeta(a.account);
+    if (ownerFilter !== "ALL" && m.owner !== ownerFilter) return false;
+    if (heatmapFilterType !== "ALL" && m.taxType !== heatmapFilterType) return false;
+    if (heatmapFilterAccount !== "ALL" && a.account !== heatmapFilterAccount) return false;
+    return true;
+  });
+  const fs = f.reduce((s, a) => s + Number(a.amount || 0), 0);
+  renderAssetsTreemap(box, f, fs);
+}
+
 $("asset-search").oninput=renderAssets; $("asset-sort").onchange=renderAssets;
 ["asset-qty","asset-avg","asset-cur"].forEach(id=>{$(id).oninput=()=>{const q=Number($("asset-qty").value||0),av=Number($("asset-avg").value||0),cu=Number($("asset-cur").value||0);if(q>0&&cu>0)$("asset-amount").value=Math.round(q*cu);if(av>0&&cu>0)$("asset-pnl").value=(((cu-av)/av)*100).toFixed(1);};});
 window.editAsset=(id)=>{const a=store.assets.find(x=>x.id===id);if(!a)return;populateAccountSelects();$("asset-modal-title").textContent="보유 종목 수정";$("asset-edit-id").value=a.id;$("asset-account").value=a.account;$("asset-ticker").value=a.ticker||"";$("asset-name").value=a.name;$("asset-type").value=a.type;$("asset-qty").value=a.qty||"";$("asset-avg").value=a.avg||"";$("asset-cur").value=a.cur||"";$("asset-amount").value=a.amount;$("asset-pnl").value=a.pnlPct;updateAssetTickerStatus();$("ticker-results").classList.add("hidden");$("asset-modal").classList.remove("hidden");};
@@ -2152,6 +2241,114 @@ function populateDcaStockList(selectedAssetId) {
     }
   }
 }
+
+function formatTimeKo(hhmm) {
+  const m = String(hhmm || "08:00").match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return "오전 08:00";
+  let h = Number(m[1]), min = m[2];
+  const ampm = h < 12 ? "오전" : "오후";
+  const h12 = h === 0 ? 12 : (h > 12 ? h - 12 : h);
+  return `${ampm} ${String(h12).padStart(2, "0")}:${min}`;
+}
+
+function buildDcaScheduleText(freq, timeStr, weekday, monthday) {
+  const tKo = formatTimeKo(timeStr);
+  if (freq === "daily_365") return `매일 (365일) ${tKo}`;
+  if (freq === "weekly") return `매주 ${weekday || "월"}요일 ${tKo}`;
+  if (freq === "monthly") return `매월 ${Math.max(1, Math.min(28, Number(monthday || 25)))}일 ${tKo}`;
+  return `매일 (평일) ${tKo}`;
+}
+
+function updateDcaScheduleSubUi() {
+  const freq = ($("dca-freq") && $("dca-freq").value) || "daily_weekday";
+  const timeVal = ($("dca-time") && $("dca-time").value) || "08:00";
+  const wrap = $("dca-sub-day-wrap");
+  const wSel = $("dca-weekday");
+  const mInp = $("dca-monthday");
+  const lbl = $("dca-sub-day-label");
+  if (wrap && wSel && mInp) {
+    if (freq === "weekly") {
+      wrap.classList.remove("hidden");
+      wSel.classList.remove("hidden");
+      mInp.classList.add("hidden");
+      if (lbl) lbl.textContent = "적립 요일";
+    } else if (freq === "monthly") {
+      wrap.classList.remove("hidden");
+      wSel.classList.add("hidden");
+      mInp.classList.remove("hidden");
+      if (lbl) lbl.textContent = "매월 적립일 (1~28일)";
+    } else {
+      wrap.classList.add("hidden");
+      wSel.classList.add("hidden");
+      mInp.classList.add("hidden");
+    }
+  }
+  const hiddenSched = $("dca-schedule");
+  if (hiddenSched) {
+    hiddenSched.value = buildDcaScheduleText(
+      freq,
+      timeVal,
+      wSel ? wSel.value : "월",
+      mInp ? mInp.value : 25
+    );
+  }
+  document.querySelectorAll("#dca-time-chips .dca-tchip").forEach((b) => {
+    b.classList.toggle("active", b.dataset.time === timeVal);
+  });
+}
+
+function parseDcaScheduleToForm(d) {
+  let freq = (d && d.freq) || "";
+  let timeStr = (d && d.time) || "";
+  let weekday = (d && d.weekday) || "월";
+  let monthday = (d && d.monthday) || 25;
+  const s = String((d && d.schedule) || "");
+  if (!freq) {
+    if (s.includes("365")) freq = "daily_365";
+    else if (s.includes("매주") || s.includes("주 ")) freq = "weekly";
+    else if (s.includes("매월") || s.includes("월 ")) freq = "monthly";
+    else freq = "daily_weekday";
+  }
+  if (!timeStr) {
+    const m1 = s.match(/(오전|오후|밤|새벽)?\s*(\d{1,2})\s*(?:시|:)\s*(\d{1,2})?/);
+    if (m1) {
+      let h = Number(m1[2]);
+      const min = m1[3] ? Number(m1[3]) : 0;
+      const mer = m1[1] || "";
+      if ((mer === "오후" || mer === "밤") && h < 12) h += 12;
+      if ((mer === "오전" || mer === "새벽") && h === 12) h = 0;
+      timeStr = `${String(Math.min(23, Math.max(0, h))).padStart(2, "0")}:${String(Math.min(59, Math.max(0, min))).padStart(2, "0")}`;
+    } else {
+      timeStr = "08:00";
+    }
+  }
+  const wm = s.match(/(월|화|수|목|금|토|일)요일/);
+  if (wm) weekday = wm[1];
+  const dm = s.match(/(\d{1,2})일/);
+  if (dm && freq === "monthly") monthday = Number(dm[1]);
+
+  if ($("dca-freq")) $("dca-freq").value = freq;
+  if ($("dca-time")) $("dca-time").value = timeStr;
+  if ($("dca-weekday")) $("dca-weekday").value = weekday;
+  if ($("dca-monthday")) $("dca-monthday").value = monthday;
+  updateDcaScheduleSubUi();
+}
+
+function bindDcaScheduleControls() {
+  ["dca-freq", "dca-time", "dca-weekday", "dca-monthday"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.onchange = updateDcaScheduleSubUi;
+    el.oninput = updateDcaScheduleSubUi;
+  });
+  document.querySelectorAll("#dca-time-chips .dca-tchip").forEach((btn) => {
+    btn.onclick = () => {
+      if ($("dca-time")) $("dca-time").value = btn.dataset.time;
+      updateDcaScheduleSubUi();
+    };
+  });
+}
+
 function updateDcaModeLabels() {
   const isShares = $("dca-mode").value === "shares";
   $("dca-daily-label").textContent = isShares ? "1회 적립 수량 (주)" : "1회 적립금 (원)";
@@ -2243,7 +2440,7 @@ window.editDca=(id)=>{
   populateDcaStockList(d.assetId||"");
   $("dca-mode").value=d.mode||"amount";
   updateDcaModeLabels();
-  $("dca-schedule").value=d.schedule;
+  parseDcaScheduleToForm(d);
   $("dca-daily").value=d.daily;
   $("dca-total").value=d.total;
   $("dca-months").value=d.months;
@@ -2314,6 +2511,7 @@ function getDcaRunsPerYear(schedule) {
   const s = String(schedule || "");
   if (s.includes("매월") || s.includes("월 ")) return 12;
   if (s.includes("매주") || s.includes("주 ")) return 52;
+  if (s.includes("365")) return 365;
   return 250;
 }
 
@@ -2670,8 +2868,8 @@ function renderDividends() {
   const cumulSinceInstall = getCumulativeHistoryThrough(dispYr, proj, divTaxMode);
   const instYr = Math.min(curYr, Number(store.installYear || curYr));
 
-  $("div-hero-title").textContent = isFuture ? `${dispYr}년 월 예상 (올해 기준 추론)` : (isPast ? `${dispYr}년 월 평균 기록` : "월 평균");
-  $("div-total-month").textContent = fmtMoney(dispValMo);
+  $("div-hero-title").textContent = isFuture ? `${dispYr}년 연간 예상 (올해 기준 추론)` : (isPast ? `${dispYr}년 연간 기록` : `${dispYr}년 연간 배당·이자`);
+  $("div-total-month").textContent = fmtMoney(dispYrTot);
 
   const yoyEl = $("div-yoy-pill");
   if (yoyEl) {
@@ -2686,13 +2884,13 @@ function renderDividends() {
     }
   }
 
-  $("div-compare-line").innerHTML = `<span class="nowrap-token">배당 ${fmtKRW(dispDivMo)}</span> · <span class="nowrap-token">이자 ${fmtKRW(dispIntMo)}</span> · <span class="nowrap-token">세금 -${fmtKRW(dispTaxMo)}</span>`;
+  $("div-compare-line").innerHTML = `<span class="nowrap-token">월 평균 ${fmtKRW(dispValMo)}</span> · <span class="nowrap-token">배당 ${fmtKRW(dispDivMo * 12)}</span> · <span class="nowrap-token">이자 ${fmtKRW(dispIntMo * 12)}</span>`;
   if (isFuture) {
-    $("div-total-year").innerHTML = `<span class="nowrap-token">${dispYr}년 예상 ${fmtKRW(dispYrTot)}</span> · <span class="nowrap-token">${instYr}~${dispYr} 누적 ${fmtKRW(cumulSinceInstall)}</span>`;
+    $("div-total-year").innerHTML = `<span class="nowrap-token">세금 -${fmtKRW(dispTaxMo * 12)}/년</span> · <span class="nowrap-token">${instYr}~${dispYr} 누적 ${fmtKRW(cumulSinceInstall)}</span>`;
   } else if (isPast) {
-    $("div-total-year").innerHTML = `<span class="nowrap-token">${dispYr}년 합계 ${fmtKRW(dispYrTot)}</span> · <span class="nowrap-token">${instYr}~${dispYr} 누적 ${fmtKRW(cumulSinceInstall)}</span>`;
+    $("div-total-year").innerHTML = `<span class="nowrap-token">세금 -${fmtKRW(dispTaxMo * 12)}/년</span> · <span class="nowrap-token">${instYr}~${dispYr} 누적 ${fmtKRW(cumulSinceInstall)}</span>`;
   } else {
-    $("div-total-year").innerHTML = `<span class="nowrap-token">연간 세전 ${fmtKRW(baseP.preYr)}</span> / <span class="nowrap-token">세후 ${fmtKRW(baseP.aftYr)}</span> · <span class="nowrap-token">${instYr}년~ 누적 ${fmtKRW(cumulSinceInstall)}</span>`;
+    $("div-total-year").innerHTML = `<span class="nowrap-token">세전 ${fmtKRW(baseP.preYr)}</span> / <span class="nowrap-token">세후 ${fmtKRW(baseP.aftYr)}</span> · <span class="nowrap-token">${instYr}년~ 누적 ${fmtKRW(cumulSinceInstall)}</span>`;
   }
 
   // 월별 막대 그래프 (1~12월)
@@ -2700,11 +2898,11 @@ function renderDividends() {
   const selM = selectedDivMonth;
 
   $("div-chart-title").textContent = isFuture ? `${dispYr}년 월별 예상` : (isPast ? `${dispYr}년 월별 기록` : `${dispYr}년 월별 추이`);
-  $("div-chart-selected").textContent = `${selM + 1}월 · ${fmtKRW(sActive.mvTot[selM])}`;
+  $("div-chart-selected").textContent = `${selM + 1}월 ${fmtKRW(sActive.mvTot[selM])}`;
 
   const subBar = $("div-month-subbar");
   if (subBar) {
-    subBar.innerHTML = `<span class="nowrap-token">배당 ${fmtKRW(sActive.mvDiv[selM])}</span> · <span class="nowrap-token">이자 ${fmtKRW(sActive.mvInt[selM])}</span>`;
+    subBar.innerHTML = `<span class="dms-main">${selM + 1}월 ${fmtKRW(sActive.mvTot[selM])}</span><span class="dms-detail">배당 ${fmtKRW(sActive.mvDiv[selM])} · 이자 ${fmtKRW(sActive.mvInt[selM])}</span>`;
   }
 
   const barChartEl = $("div-bar-chart");
@@ -3115,7 +3313,7 @@ function openRebalModal(){
   }).join("");
   $("rebal-modal").classList.remove("hidden");
 }
-$("q-rebal").onclick=openRebalModal;$("btn-save-rebal").onclick=()=>{document.querySelectorAll(".tw-input").forEach(i=>{store.targetWeights[i.dataset.cat]=Number(i.value||0);});saveStore();openRebalModal();showToast("저장 완료");};
+$("btn-save-rebal").onclick=()=>{document.querySelectorAll(".tw-input").forEach(i=>{store.targetWeights[i.dataset.cat]=Number(i.value||0);});saveStore();openRebalModal();showToast("저장 완료");};
 function getAccountTaxTag(accName) {
   const t = getAccountTaxType(accName);
   if (t === "ISA") return "ISA 비과세/9.9%";
@@ -3268,45 +3466,248 @@ window.deleteAccount = (n) => {
   showToast(`'${n}' 계좌가 삭제되었습니다.`);
 };
 const openGoalModal=()=>{$("input-goal-name").value=store.goalName||"은퇴 자금 목표";$("input-goal-target").value=store.goalTarget||200000000;$("goal-modal").classList.remove("hidden");};
-$("q-goal").onclick=openGoalModal;$("btn-goal-detail").onclick=()=>{
-  const allT=calcTotals("ALL");
-  const curVal=allT.netWorth;
-  const tg=Number(store.goalTarget||0);
-  const mc=allT.monthlyIncomeAfter+allT.monthlyDca;
-  const ar=Math.max(0,Math.min(30,allT.totalPct));
-  const mr=Math.pow(1+ar/100,1/12)-1;
-  let mW=0;
-  if(curVal<tg){let b=curVal;mW=null;for(let m=1;m<=600;m++){b=b*(1+mr)+mc;if(b>=tg){mW=m;break;}}}
-  const d=new Date();if(mW)d.setMonth(d.getMonth()+mW);
-  $("gd-title").textContent=`${store.goalName} · 달성 예측`;
-  $("goal-detail-body").innerHTML=`<div class="info-list"><div class="info-item highlight"><div class="info-title">예상 달성 시점 (부부 순자산 기준)</div><div class="info-big">${mW===0?"달성 완료":(mW?`${mW}개월 후 · ${d.getFullYear()}년 ${d.getMonth()+1}월`:"50년 이상")}</div><div class="info-sub">현재 순자산 ${fmtKRW(curVal)} / 목표 ${fmtKRW(tg)}<br/>연 ${ar.toFixed(1)}% · 월 배당·이자+적립 ${fmtKRW(mc)} 가정</div></div></div>`;
+function calcMonthlyDcaTotalKrw() {
+  const activeDcas = (store.dca || []).filter((d) => d && d.active && Number(d.daily || 0) > 0);
+  let sumMonthly = 0;
+  activeDcas.forEach((d) => {
+    const runsPerYr = getDcaRunsPerYear(d.schedule);
+    const monthlyRuns = runsPerYr / 12;
+    if (d.mode === "shares") {
+      const linked = (d.assetId ? (store.assets || []).find((a) => a.id === d.assetId) : null)
+        || (store.assets || []).find((a) => a.account === d.account && a.name === (d.stock || d.name));
+      const unitP = linked ? Number(linked.cur || linked.avg || 0) : 0;
+      sumMonthly += Number(d.daily || 0) * unitP * monthlyRuns;
+    } else {
+      sumMonthly += Number(d.daily || 0) * monthlyRuns;
+    }
+  });
+  return Math.round(sumMonthly);
+}
+
+function openGoalDetailModal() {
+  const allT = calcTotals("ALL");
+  const curVal = allT.netWorth;
+  const tg = Number(store.goalTarget || 0);
+  const remain = Math.max(0, tg - curVal);
+  const monthlyDiv = Math.round(allT.monthlyIncomeAfter || 0);
+  const monthlyDca = calcMonthlyDcaTotalKrw();
+  const monthlyInflow = monthlyDiv + monthlyDca;
+
+  // 1) 순수 적립 + 배당 기준 (수익률 0% 보수적)
+  let mSimple = 0;
+  if (curVal < tg) {
+    mSimple = monthlyInflow > 0 ? Math.ceil(remain / monthlyInflow) : null;
+  }
+  // 2) 복리 수익률 반영 (현재 수익률 기반, 최소 4% ~ 최대 12% 현실적 범위)
+  const estRate = Math.max(4, Math.min(12, allT.totalPct > 0 ? allT.totalPct : 6));
+  const mr = Math.pow(1 + estRate / 100, 1 / 12) - 1;
+  let mComp = 0;
+  if (curVal < tg) {
+    let bal = curVal;
+    mComp = null;
+    for (let m = 1; m <= 600; m++) {
+      bal = bal * (1 + mr) + monthlyInflow;
+      if (bal >= tg) { mComp = m; break; }
+    }
+  }
+  const fmtDur = (months) => {
+    if (months === 0) return "달성 완료 🎉";
+    if (months === null) return "자동적립/배당 입력 필요";
+    const yrs = Math.floor(months / 12), mos = months % 12;
+    const dt = new Date();
+    dt.setMonth(dt.getMonth() + months);
+    const durTxt = yrs > 0 ? (mos > 0 ? `${yrs}년 ${mos}개월` : `${yrs}년`) : `${mos}개월`;
+    return `${durTxt} (${dt.getFullYear()}년 ${dt.getMonth() + 1}월)`;
+  };
+  const pct = tg > 0 ? Math.min(100, Math.round((curVal / tg) * 100)) : 0;
+
+  $("gd-title").textContent = `${store.goalName || "나의 목표"} · 달성 예측`;
+  $("goal-detail-body").innerHTML =
+    `<div class="info-list">` +
+    `<div class="info-item highlight">` +
+    `<div class="info-title">예상 달성 시점 (복리 연 ${estRate.toFixed(1)}% 가정)</div>` +
+    `<div class="info-big">${fmtDur(mComp)}</div>` +
+    `<div class="info-sub">달성률 <b>${pct}%</b> · 남은 금액 <b>${fmtKRW(remain)}</b></div>` +
+    `</div>` +
+    `<div class="goal-pred-grid">` +
+    `<div class="goal-pred-cell"><div class="goal-pred-lbl">현재 순자산</div><div class="goal-pred-val">${fmtEok(curVal)}</div></div>` +
+    `<div class="goal-pred-cell"><div class="goal-pred-lbl">목표 금액</div><div class="goal-pred-val">${fmtEok(tg)}</div></div>` +
+    `<div class="goal-pred-cell"><div class="goal-pred-lbl">월 자동적립</div><div class="goal-pred-val">${fmtKRW(monthlyDca)}</div></div>` +
+    `<div class="goal-pred-cell"><div class="goal-pred-lbl">월 배당·이자(세후)</div><div class="goal-pred-val">${fmtKRW(monthlyDiv)}</div></div>` +
+    `</div>` +
+    `<div class="info-item">` +
+    `<div class="info-title">단순 적립+배당 기준 (수익률 0% 보수적)</div>` +
+    `<div class="info-sub">월 총 유입 <b>${fmtKRW(monthlyInflow)}</b> 기준 → <b>${fmtDur(mSimple)}</b></div>` +
+    `</div>` +
+    `</div>`;
   $("goal-detail-modal").classList.remove("hidden");
-};
+}
+$("btn-goal-detail").onclick = openGoalDetailModal;
+if ($("btn-goal-card")) $("btn-goal-card").onclick = openGoalDetailModal;
 $("btn-gd-edit").onclick=()=>{$("goal-detail-modal").classList.add("hidden");openGoalModal();};$("btn-save-goal").onclick=()=>{const v=Number($("input-goal-target").value||0);if(v<=0)return;store.goalName=$("input-goal-name").value.trim()||"은퇴 자금 목표";store.goalTarget=v;$("goal-modal").classList.add("hidden");saveStore();};
-$("q-returns").onclick=()=>{
-  const{totalAsset,totalProfit,principalSum,totalPct}=calcTotals();
-  const scoped=ownerFilter==="ALL"?(store.assets||[]):(store.assets||[]).filter(a=>getItemOwner(a)===ownerFilter);
-  const scopeLbl=ownerFilter==="ALL"?"부부 통합":ownerFilter;
-  const pCls=totalProfit>0?"txt-up":(totalProfit<0?"txt-down":"");
-  $("returns-body").innerHTML=`<div class="info-list"><div class="info-item highlight"><div class="info-sub"><b>${scopeLbl}</b> · 원금 ${fmtKRW(principalSum)} · 평가 ${fmtKRW(totalAsset)}<br/>손익 <b class="${pCls}">${totalProfit>=0?"+":""}${fmtKRW(totalProfit)} (${totalPct>=0?"+":""}${totalPct.toFixed(1)}%)</b></div></div>${scoped.map(a=>{const pc=Number(a.pnlPct||0);const c=pc>0?"txt-up":(pc<0?"txt-down":"");return `<div class="info-item"><div class="modal-flex-row"><b class="mf-left">${a.name}</b><b class="mf-right ${c}">${pc>=0?"+":""}${pc.toFixed(1)}%</b></div><div class="info-sub">${getOwnerBadgeHtml(getItemOwner(a))}${a.account.replace(/^와이프 · /,"")} · ${fmtKRW(a.amount)}</div></div>`;}).join("")}</div>`;
+let retCompareGroup = "stock"; // stock | row
+let retCompareSort = "pctDesc"; // pctDesc | pctAsc | profitDesc
+let nwPeriod = "30"; // 7 | 30 | all
+
+window.setRetCompareGroup = (g) => { retCompareGroup = g; renderReturnsCompareBody(); };
+window.setRetCompareSort = (s) => { retCompareSort = s; renderReturnsCompareBody(); };
+window.openReturnsCompareModal = () => {
+  renderReturnsCompareBody();
   $("returns-modal").classList.remove("hidden");
 };
-async function fetchMailSummary() {
-  if (!cfg.url) return openSettings();
-  const box = $("mail-summary-body");
-  box.innerHTML = `<div class="info-item"><div class="info-sub">최근 7일 메일 요약 중...</div></div>`;
-  try {
-    const res = await fetch(gasUrl({ type: "mail" }));
-    const data = await res.json();
-    if (!data.ok || !data.mail) { box.innerHTML = `<div class="info-item"><div class="info-sub">${data.error || "불러오기 실패 (Apps Script 배포/권한 확인)"}</div></div>`; return; }
-    const m = data.mail;
-    const rows = (m.items || []).map((it) => `<div class="info-item"><div class="info-title">${it.subject}</div><div class="info-sub">${it.date} · ${it.snippet}</div></div>`).join("");
-    box.innerHTML = `<div class="info-item highlight"><div class="info-title">AI 요약 (${m.count}건)</div><div class="info-sub" style="white-space:pre-line;">${m.summary}</div></div>${rows}`;
-  } catch (e) { box.innerHTML = `<div class="info-item"><div class="info-sub">메일 요약 실패: 네트워크/권한 확인</div></div>`; }
+
+function renderReturnsCompareBody() {
+  const { totalAsset, totalProfit, principalSum, totalPct } = calcTotals();
+  const scoped = (ownerFilter === "ALL" ? (store.assets || []) : (store.assets || []).filter((a) => getItemOwner(a) === ownerFilter))
+    .filter((a) => a && a.type !== "현금" && a.type !== "적금·예금");
+  const scopeLbl = ownerFilter === "ALL" ? "부부 통합" : ownerFilter;
+  const pCls = totalProfit > 0 ? "txt-up" : (totalProfit < 0 ? "txt-down" : "");
+
+  let rows = [];
+  if (retCompareGroup === "stock") {
+    const map = {};
+    scoped.forEach((a) => {
+      const k = a.ticker ? "tk_" + tickerBaseSym(a.ticker) : "nm_" + String(a.name || "").trim().toLowerCase();
+      if (!map[k]) map[k] = { name: a.name, ticker: a.ticker || "", amount: 0, principal: 0, accounts: new Set() };
+      const amt = Number(a.amount || 0);
+      const pct = Number(a.pnlPct || 0);
+      const princ = pct === -100 ? amt : amt / (1 + pct / 100);
+      map[k].amount += amt;
+      map[k].principal += princ;
+      map[k].accounts.add(a.account.replace(/^와이프 · /, ""));
+    });
+    rows = Object.values(map).map((g) => {
+      const profit = g.amount - g.principal;
+      const pct = g.principal > 0 ? (profit / g.principal) * 100 : 0;
+      return { name: g.name, sub: `${[...g.accounts].join(", ")}`, amount: g.amount, profit, pct };
+    });
+  } else {
+    rows = scoped.map((a) => {
+      const amt = Number(a.amount || 0);
+      const pct = Number(a.pnlPct || 0);
+      const princ = pct === -100 ? amt : amt / (1 + pct / 100);
+      return { name: a.name, sub: `${getOwnerBadgeHtml(getItemOwner(a))}${a.account.replace(/^와이프 · /, "")}`, amount: amt, profit: amt - princ, pct };
+    });
+  }
+
+  if (retCompareSort === "pctDesc") rows.sort((a, b) => b.pct - a.pct);
+  else if (retCompareSort === "pctAsc") rows.sort((a, b) => a.pct - b.pct);
+  else rows.sort((a, b) => b.profit - a.profit);
+
+  const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.pct)));
+  const ctrlHtml =
+    `<div class="ret-ctrl-bar">` +
+    `<div class="tm-seg">` +
+    `<button type="button" class="tm-seg-btn ${retCompareGroup === "stock" ? "active" : ""}" onclick="setRetCompareGroup('stock')">종목별 합산</button>` +
+    `<button type="button" class="tm-seg-btn ${retCompareGroup === "row" ? "active" : ""}" onclick="setRetCompareGroup('row')">계좌별</button>` +
+    `</div>` +
+    `<div class="tm-seg">` +
+    `<button type="button" class="tm-seg-btn ${retCompareSort === "pctDesc" ? "active" : ""}" onclick="setRetCompareSort('pctDesc')">수익률↑</button>` +
+    `<button type="button" class="tm-seg-btn ${retCompareSort === "pctAsc" ? "active" : ""}" onclick="setRetCompareSort('pctAsc')">수익률↓</button>` +
+    `<button type="button" class="tm-seg-btn ${retCompareSort === "profitDesc" ? "active" : ""}" onclick="setRetCompareSort('profitDesc')">손익순</button>` +
+    `</div></div>`;
+
+  const barsHtml = rows.length
+    ? rows.map((r, idx) => {
+        const isUp = r.pct >= 0;
+        const wPct = Math.min(100, Math.max(4, Math.round((Math.abs(r.pct) / maxAbs) * 100)));
+        const cls = r.pct > 0 ? "txt-up" : (r.pct < 0 ? "txt-down" : "");
+        return `<div class="ret-bar-item">` +
+          `<div class="ret-bar-top"><span class="ret-bar-name">${idx + 1}. ${r.name}</span><span class="ret-bar-pct ${cls}">${r.pct >= 0 ? "+" : ""}${r.pct.toFixed(1)}%</span></div>` +
+          `<div class="ret-bar-track"><div class="ret-bar-fill ${isUp ? "up" : "down"}" style="width:${wPct}%;"></div></div>` +
+          `<div class="ret-bar-sub"><span>${r.sub}</span><span>평가 ${fmtManShort(r.amount)} · <b class="${cls}">${r.profit >= 0 ? "+" : ""}${fmtManShort(r.profit)}</b></span></div>` +
+          `</div>`;
+      }).join("")
+    : `<div class="empty-box">비교할 주식·ETF 종목이 없습니다.</div>`;
+
+  $("returns-body").innerHTML =
+    `<div class="info-item highlight" style="margin-bottom:10px;"><div class="info-sub"><b>${scopeLbl}</b> · 원금 ${fmtKRW(principalSum)} · 평가 ${fmtKRW(totalAsset)}<br/>총 손익 <b class="${pCls}">${totalProfit >= 0 ? "+" : ""}${fmtKRW(totalProfit)} (${totalPct >= 0 ? "+" : ""}${totalPct.toFixed(1)}%)</b></div></div>` +
+    ctrlHtml +
+    `<div class="info-list" style="max-height:320px;overflow-y:auto;">${barsHtml}</div>`;
 }
-$("q-mail").onclick = () => { $("mail-modal").classList.remove("hidden"); fetchMailSummary(); };
-$("btn-mail-sync").onclick = fetchMailSummary;
-$("q-limits").onclick=openLimitsModal;$("btn-open-sheet-link").onclick=()=>window.open(`https://docs.google.com/spreadsheets/d/${DEFAULTS.spreadsheetId}/edit`,"_blank");$("btn-sheet-sync").onclick=syncNow;
+
+
+
+window.setNwPeriod = (p) => { nwPeriod = p; renderNetWorthModal(); };
+window.openNetWorthModal = () => {
+  recordHistorySnapshot();
+  renderNetWorthModal();
+  $("networth-modal").classList.remove("hidden");
+};
+
+function renderNetWorthModal() {
+  const allH = [...(store.history || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const slice = nwPeriod === "7" ? allH.slice(-7) : (nwPeriod === "30" ? allH.slice(-30) : allH);
+  const latest = slice[slice.length - 1] || { date: new Date().toISOString().slice(0, 10), value: 0, finValue: 0, reEquity: 0 };
+  const first = slice[0] || latest;
+  const diff = Number(latest.value || 0) - Number(first.value || 0);
+  const diffPct = Number(first.value || 0) > 0 ? (diff / Number(first.value)) * 100 : 0;
+  const diffCls = diff > 0 ? "txt-up" : (diff < 0 ? "txt-down" : "");
+
+  const W = 360, H = 156, padL = 44, padR = 12, padT = 16, padB = 24;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const vals = slice.map((h) => Number(h.value || 0));
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const span = Math.max(1, maxV - minV);
+  const yPadMin = minV - span * 0.12;
+  const yPadMax = maxV + span * 0.12;
+  const ySpan = Math.max(1, yPadMax - yPadMin);
+  const xOf = (i) => padL + (slice.length <= 1 ? cw / 2 : (i / (slice.length - 1)) * cw);
+  const yOf = (v) => padT + ch - ((v - yPadMin) / ySpan) * ch;
+
+  let svgInner = "";
+  for (let g = 0; g <= 3; g++) {
+    const y = padT + (ch / 3) * g;
+    const vLbl = yPadMax - (ySpan / 3) * g;
+    svgInner += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
+    svgInner += `<text x="${padL - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--text-muted)">${fmtManShort(vLbl)}</text>`;
+  }
+  if (slice.length >= 2) {
+    const pts = slice.map((h, i) => `${xOf(i).toFixed(1)},${yOf(Number(h.value || 0)).toFixed(1)}`).join(" ");
+    const area = `${xOf(0).toFixed(1)},${(padT + ch).toFixed(1)} ${pts} ${xOf(slice.length - 1).toFixed(1)},${(padT + ch).toFixed(1)}`;
+    svgInner += `<polygon fill="rgba(79, 70, 229, 0.14)" points="${area}"/>`;
+    svgInner += `<polyline fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>`;
+  }
+  slice.forEach((h, i) => {
+    const cx = xOf(i), cy = yOf(Number(h.value || 0));
+    const isEnd = i === slice.length - 1;
+    svgInner += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isEnd ? 4 : 2.3}" fill="${isEnd ? "#4f46e5" : "#818cf8"}" stroke="#fff" stroke-width="1.2"/>`;
+  });
+  if (slice.length) {
+    svgInner += `<text x="${padL}" y="${H - 6}" text-anchor="start" font-size="9" fill="var(--text-muted)">${String(first.date).slice(5)}</text>`;
+    if (slice.length > 1) {
+      svgInner += `<text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="9" fill="var(--text-muted)">${String(latest.date).slice(5)}</text>`;
+    }
+  }
+
+  const histRows = [...slice].reverse().map((h, idx, arr) => {
+    const prev = arr[idx + 1];
+    const dlt = prev ? Number(h.value || 0) - Number(prev.value || 0) : 0;
+    const dCls = dlt > 0 ? "txt-up" : (dlt < 0 ? "txt-down" : "");
+    const dTxt = prev ? `${dlt >= 0 ? "+" : ""}${fmtManShort(dlt)}` : "기준일";
+    return `<div class="nw-hist-row">` +
+      `<div><b>${h.date}</b><div style="font-size:0.64rem;color:var(--text-muted);">금융 ${fmtManShort(h.finValue || 0)} · 부동산 ${fmtManShort(h.reEquity || 0)}</div></div>` +
+      `<div style="text-align:right;"><b>${fmtKRW(h.value || 0)}</b><div class="${dCls}" style="font-size:0.68rem;font-weight:800;">${dTxt}</div></div>` +
+      `</div>`;
+  }).join("");
+
+  $("networth-body").innerHTML =
+    `<div class="nw-period-bar">` +
+    `<div class="tm-seg">` +
+    `<button type="button" class="tm-seg-btn ${nwPeriod === "7" ? "active" : ""}" onclick="setNwPeriod('7')">7일</button>` +
+    `<button type="button" class="tm-seg-btn ${nwPeriod === "30" ? "active" : ""}" onclick="setNwPeriod('30')">30일</button>` +
+    `<button type="button" class="tm-seg-btn ${nwPeriod === "all" ? "active" : ""}" onclick="setNwPeriod('all')">전체 (${allH.length}일)</button>` +
+    `</div></div>` +
+    `<div class="nw-summary-grid">` +
+    `<div><div class="nw-s-lbl">현재 순자산</div><div class="nw-s-val">${fmtEok(latest.value || 0)}</div></div>` +
+    `<div><div class="nw-s-lbl">기간 변동</div><div class="nw-s-val ${diffCls}">${diff >= 0 ? "+" : ""}${fmtManShort(diff)}</div></div>` +
+    `<div><div class="nw-s-lbl">변동률</div><div class="nw-s-val ${diffCls}">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(2)}%</div></div>` +
+    `</div>` +
+    `<div class="nw-chart-box"><svg class="nw-svg" viewBox="0 0 ${W} ${H}">${svgInner}</svg></div>` +
+    `<div class="nw-hist-list">${histRows || `<div class="empty-box">기록된 순자산 내역이 없습니다.</div>`}</div>`;
+}
+if ($("btn-networth-history")) $("btn-networth-history").onclick = () => window.openNetWorthModal();
+$("btn-open-sheet-link").onclick=()=>window.open(`https://docs.google.com/spreadsheets/d/${DEFAULTS.spreadsheetId}/edit`,"_blank");$("btn-sheet-sync").onclick=syncNow;
 const openAssetModal=()=>{
   populateAccountSelects();
   const defAccs=getFilteredAccounts(ownerFilter,assetFilterType);
@@ -3411,6 +3812,7 @@ $("btn-add-dca").onclick=()=>{
   $("dca-mode").value="amount";
   updateDcaModeLabels();
   ["dca-stock","dca-daily","dca-total"].forEach(id=>$(id).value="");
+  parseDcaScheduleToForm({ freq: "daily_weekday", time: "08:00", weekday: "월", monthday: 25 });
   $("dca-modal").classList.remove("hidden");
 };$("btn-close-dca").onclick=()=>$("dca-modal").classList.add("hidden");
 $("btn-save-dca").onclick=()=>{
@@ -3439,7 +3841,11 @@ $("btn-save-dca").onclick=()=>{
     stock:stock,
     name:stock,
     mode:mode,
-    schedule:$("dca-schedule").value.trim()||"매일 오전 8시",
+    freq:($("dca-freq")&&$("dca-freq").value)||"daily_weekday",
+    time:($("dca-time")&&$("dca-time").value)||"08:00",
+    weekday:($("dca-weekday")&&$("dca-weekday").value)||"월",
+    monthday:Number(($("dca-monthday")&&$("dca-monthday").value)||25),
+    schedule:buildDcaScheduleText(($("dca-freq")&&$("dca-freq").value)||"daily_weekday",($("dca-time")&&$("dca-time").value)||"08:00",($("dca-weekday")&&$("dca-weekday").value)||"월",Number(($("dca-monthday")&&$("dca-monthday").value)||25)),
     daily:daily,
     total:Number($("dca-total").value||0),
     months:Number($("dca-months").value||12),
@@ -3512,6 +3918,24 @@ function openSettings(){$("input-url").value=cfg.url||"";$("input-token").value=
 $("btn-open-settings").onclick=openSettings;$("btn-close-cfg").onclick=()=>$("settings-modal").classList.add("hidden");
 $("btn-save-cfg").onclick=()=>{cfg={url:$("input-url").value.trim(),token:$("input-token").value.trim(),fxRate:Number($("input-fx").value||1390),molitKey:$("input-molit-key").value.trim()};localStorage.setItem(CFG_KEY,JSON.stringify(cfg));$("settings-modal").classList.add("hidden");renderAll();showToast("저장 완료");};
 $("btn-test-conn").onclick=pullFromSheet;$("btn-push-conn").onclick=()=>pushToSheet(false);
+function getCapFilesystem() {
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem ? window.Capacitor.Plugins.Filesystem : null;
+}
+function getCapShare() {
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share ? window.Capacitor.Plugins.Share : null;
+}
+function makeBackupFilename() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `자산관리-백업-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+}
+function setBackupStatus(msg) {
+  const el = $("backup-status-banner");
+  if (!el) return;
+  if (!msg) { el.classList.add("hidden"); el.textContent = ""; return; }
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
 function copyTextSafe(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopyText(text));
@@ -3532,11 +3956,11 @@ function fallbackCopyText(text) {
 }
 function applyBackupJsonString(rawText) {
   const txt = String(rawText || "").trim();
-  if (!txt) return showToast("복원할 백업 데이터를 입력하거나 파일을 선택하세요.");
+  if (!txt) return showToast("복원할 백업 파일을 선택하거나 텍스트를 붙여넣으세요.");
   try {
     const parsed = JSON.parse(txt);
     if (!parsed || typeof parsed !== "object" || (!Array.isArray(parsed.assets) && !Array.isArray(parsed.accounts))) {
-      return showToast("올바른 My All In One 백업 형식이 아닙니다.");
+      return showToast("올바른 자산 관리 어플 백업 파일(.json)이 아닙니다.");
     }
     store = parsed;
     normalizeStore();
@@ -3545,69 +3969,172 @@ function applyBackupJsonString(rawText) {
     saveStore();
     $("backup-modal").classList.add("hidden");
     $("settings-modal").classList.add("hidden");
-    showToast("데이터 복원 완료!");
+    showToast("백업 데이터 복원 완료!");
   } catch (e) {
-    showToast("JSON 형식이 올바르지 않습니다. 전체 텍스트가 복사되었는지 확인하세요.");
+    showToast("JSON 형식이 올바르지 않습니다. 백업 파일을 다시 확인해 주세요.");
   }
 }
+
+// 네이티브 파일 내보내기 (Android APK: Documents 폴더에 실제 .json 파일 생성 / 웹: 브라우저 다운로드)
+async function exportBackupFile() {
+  const txt = $("backup-json-text").value || JSON.stringify(store, null, 2);
+  const fname = makeBackupFilename();
+  const fs = getCapFilesystem();
+  const capShare = getCapShare();
+
+  if (fs) {
+    try {
+      await fs.writeFile({
+        path: fname,
+        data: txt,
+        directory: "DOCUMENTS",
+        encoding: "utf8",
+        recursive: true
+      });
+      setBackupStatus(`✅ 기기 저장 완료: 내 파일 > 문서(Documents) > ${fname}`);
+      showToast(`파일 내보내기 완료! (문서/${fname})`);
+      return;
+    } catch (errDoc) {
+      // 일부 구형 기기에서 DOCUMENTS 권한 제한 시 CACHE에 생성 후 네이티브 공유 시트로 저장
+      try {
+        await fs.writeFile({ path: fname, data: txt, directory: "CACHE", encoding: "utf8" });
+        const uriRes = await fs.getUri({ path: fname, directory: "CACHE" });
+        if (capShare && uriRes && uriRes.uri) {
+          setBackupStatus(`📤 저장 위치를 선택해 주세요: ${fname}`);
+          await capShare.share({ title: "자산 관리 어플 백업", text: fname, url: uriRes.uri, dialogTitle: "백업 파일 저장 / 공유" });
+          return;
+        }
+      } catch (errCache) {}
+      setBackupStatus("파일 생성 권한 오류: [파일 공유] 또는 [복사] 버튼을 이용해 주세요.");
+      showToast("파일 생성 실패: [파일 공유]를 이용해 주세요.");
+      return;
+    }
+  }
+
+  // 일반 웹 브라우저 다운로드
+  try {
+    const blob = new Blob([txt], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setBackupStatus(`✅ 브라우저 다운로드 폴더로 내보냈습니다: ${fname}`);
+    showToast(`파일 내보내기 완료 (${fname})`);
+  } catch (e) {
+    showToast("파일 저장 실패: [복사] 버튼을 이용해 주세요.");
+  }
+}
+
+// 네이티브 파일 공유 (실제 .json 파일 첨부 공유: 카톡/드라이브/메일/내 파일)
+async function shareBackupFile() {
+  const txt = $("backup-json-text").value || JSON.stringify(store, null, 2);
+  const fname = makeBackupFilename();
+  const fs = getCapFilesystem();
+  const capShare = getCapShare();
+
+  if (fs && capShare) {
+    try {
+      await fs.writeFile({ path: fname, data: txt, directory: "CACHE", encoding: "utf8" });
+      const uriRes = await fs.getUri({ path: fname, directory: "CACHE" });
+      await capShare.share({
+        title: "자산 관리 어플 백업",
+        text: "자산 관리 어플 백업 파일(.json)",
+        url: uriRes.uri,
+        dialogTitle: "백업 파일 공유 / 저장"
+      });
+      setBackupStatus(`📤 백업 파일 공유 완료: ${fname}`);
+      return;
+    } catch (e) {}
+  }
+
+  if (navigator.share) {
+    try {
+      const file = new File([txt], fname, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: "자산 관리 어플 백업", files: [file] });
+        return;
+      }
+      await navigator.share({ title: "자산 관리 어플 백업", text: txt });
+      return;
+    } catch (e) {}
+  }
+  copyTextSafe(txt).then(() => showToast("공유 미지원 환경: 클립보드에 복사되었습니다."));
+}
+
+// Android 기기 Documents 폴더에 저장된 백업 파일 목록 자동 탐색 (원터치 복원)
+async function loadSavedBackupFilesList() {
+  const box = $("backup-saved-files");
+  if (!box) return;
+  const fs = getCapFilesystem();
+  if (!fs) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  try {
+    const res = await fs.readdir({ path: "", directory: "DOCUMENTS" });
+    const list = (res && res.files ? res.files : [])
+      .map((f) => (typeof f === "string" ? f : f.name))
+      .filter((name) => name && name.endsWith(".json") && (name.includes("백업") || name.includes("myhub")))
+      .sort()
+      .reverse()
+      .slice(0, 8);
+    if (!list.length) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML = `<div style="font-size:0.68rem;font-weight:800;color:var(--text-muted);margin-bottom:2px;">문서(Documents) 폴더에 저장된 백업 파일 (원터치 복원)</div>` +
+      list.map((fn) => {
+        const safe = fn.replace(/'/g, "\\'");
+        return `<div class="backup-file-row"><span class="backup-file-name">📄 ${fn}</span><button type="button" class="btn-solid" style="padding:4px 10px;font-size:0.68rem;flex-shrink:0;" onclick="restoreSavedBackupFile('${safe}')">복원</button></div>`;
+      }).join("");
+  } catch (e) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+  }
+}
+
+window.restoreSavedBackupFile = async (filename) => {
+  const fs = getCapFilesystem();
+  if (!fs) return;
+  try {
+    const res = await fs.readFile({ path: filename, directory: "DOCUMENTS", encoding: "utf8" });
+    if (res && res.data) applyBackupJsonString(res.data);
+  } catch (e) {
+    showToast("백업 파일 읽기 실패: [파일 가져오기] 버튼을 이용해 주세요.");
+  }
+};
+
 $("btn-export-json").onclick = () => {
   const jsonStr = JSON.stringify(store, null, 2);
-  $("backup-modal-title").textContent = "데이터 백업 (복사 · 공유 · 저장)";
-  $("backup-modal-desc").textContent = "아래 백업 데이터가 자동으로 복사됩니다. 카카오톡(나에게 보내기)이나 메모장에 붙여넣어 보관하세요.";
+  $("backup-modal-title").textContent = "파일 내보내기 (백업)";
+  $("backup-modal-desc").textContent = "[파일 내보내기]를 누르면 기기 문서(Documents) 폴더에 .json 파일이 생성되며, [파일 공유]로 카톡·구글드라이브에 바로 보낼 수 있습니다.";
+  setBackupStatus("");
+  $("backup-saved-files").classList.add("hidden");
   $("backup-json-text").value = jsonStr;
   $("backup-json-text").readOnly = true;
   $("backup-export-actions").classList.remove("hidden");
   $("backup-import-actions").classList.add("hidden");
   $("backup-modal").classList.remove("hidden");
-  copyTextSafe(jsonStr).then((ok) => {
-    if (ok) showToast("백업 데이터가 클립보드에 자동 복사되었습니다!");
-  });
 };
+$("btn-backup-download").onclick = exportBackupFile;
+$("btn-backup-share").onclick = shareBackupFile;
 $("btn-backup-copy").onclick = () => {
   const txt = $("backup-json-text").value;
-  copyTextSafe(txt).then((ok) => showToast(ok ? "클립보드에 복사되었습니다! 메모장/카톡에 붙여넣으세요." : "텍스트를 길게 눌러 전체 선택 후 복사해 주세요."));
-};
-$("btn-backup-share").onclick = async () => {
-  const txt = $("backup-json-text").value;
-  const fname = `myhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  if (navigator.share) {
-    try {
-      const file = new File([txt], fname, { type: "application/json" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: "My All In One 백업", files: [file] });
-        return;
-      }
-      await navigator.share({ title: "My All In One 백업", text: txt });
-      return;
-    } catch (e) {}
-  }
-  copyTextSafe(txt).then(() => showToast("공유 미지원 환경: 클립보드에 복사되었습니다."));
-};
-$("btn-backup-download").onclick = () => {
-  try {
-    const txt = $("backup-json-text").value;
-    const blob = new Blob([txt], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `myhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    showToast("파일 저장을 요청했습니다. (APK에서 미지원 시 [복사하기] 이용)");
-  } catch (e) {
-    showToast("파일 저장 미지원: [복사하기] 버튼을 이용해 주세요.");
-  }
+  copyTextSafe(txt).then((ok) => showToast(ok ? "클립보드에 복사되었습니다!" : "텍스트를 길게 눌러 복사해 주세요."));
 };
 $("btn-import-json").onclick = () => {
-  $("backup-modal-title").textContent = "데이터 복원 (붙여넣기 · 파일)";
-  $("backup-modal-desc").textContent = "복사해 둔 백업 텍스트를 아래에 붙여넣고 [텍스트로 복원]을 누르거나, [파일 선택]으로 .json 파일을 불러오세요.";
+  $("backup-modal-title").textContent = "파일 가져오기 (복원)";
+  $("backup-modal-desc").textContent = "아래 저장된 백업 파일을 바로 복원하거나, [파일 가져오기]로 기기에 보관한 .json 파일을 선택하세요.";
+  setBackupStatus("");
   $("backup-json-text").value = "";
   $("backup-json-text").readOnly = false;
   $("backup-export-actions").classList.add("hidden");
   $("backup-import-actions").classList.remove("hidden");
   $("backup-modal").classList.remove("hidden");
+  loadSavedBackupFilesList();
 };
 $("btn-backup-apply-text").onclick = () => applyBackupJsonString($("backup-json-text").value);
 $("btn-backup-pick-file").onclick = () => $("file-import-json").click();
@@ -3622,7 +4149,7 @@ $("file-import-json").onchange = (e) => {
 };
 $("btn-reset-data").onclick=()=>{if(confirm("초기화하시겠습니까?")){ownerFilter="ALL";assetFilterType="ALL";dcaFilterType="ALL";divFilterType="ALL";assetFilterAccount="ALL";dcaFilterAccount="ALL";divFilterAccount="ALL";selectedTmKey="";store=JSON.parse(JSON.stringify(INITIAL_STORE));normalizeStore();syncAssetsToDividends();syncAssetsToDca();saveStore();}};
 document.querySelectorAll(".nav-btn[data-tab]").forEach((b)=>b.onclick=()=>switchTab(b.dataset.tab));document.querySelectorAll("[data-go]").forEach((b)=>b.onclick=()=>switchTab(b.dataset.go));
-$("btn-net-mode").onclick=()=>{if(ownerFilter!=="ALL"){showToast("순자산/총자산 전환은 [부부 통합] 화면에서 지원됩니다.");return;}const order=["net","gross","fin"];netMode=order[(order.indexOf(netMode)+1)%order.length];localStorage.setItem(NET_MODE_KEY,netMode);renderHome();};$("btn-home-go-re").onclick=()=>switchTab("realestate");$("btn-home-go-div").onclick=()=>switchTab("dividends");window.openRepaymentModalFromHome=()=>{switchTab("realestate");$("btn-add-repayment").click();};$("btn-currency").onclick=()=>{currency=currency==="KRW"?"USD":"KRW";$("btn-currency").textContent=currency;renderAll();};$("btn-toggle-view").onclick=()=>{isGridView=!isGridView;$("btn-toggle-view").textContent=isGridView?"히트맵 ▴":"히트맵 ▾";renderAssets();};
+$("btn-net-mode").onclick=()=>{if(ownerFilter!=="ALL"){showToast("순자산/총자산 전환은 [부부 통합] 화면에서 지원됩니다.");return;}const order=["net","gross","fin"];netMode=order[(order.indexOf(netMode)+1)%order.length];localStorage.setItem(NET_MODE_KEY,netMode);renderHome();};$("btn-home-go-re").onclick=()=>switchTab("realestate");window.openRepaymentModalFromHome=()=>{switchTab("realestate");$("btn-add-repayment").click();};$("btn-currency").onclick=()=>{currency=currency==="KRW"?"USD":"KRW";$("btn-currency").textContent=currency;renderAll();};if($("btn-prices-heatmap"))$("btn-prices-heatmap").onclick=refreshPrices;if($("btn-hm-go-assets"))$("btn-hm-go-assets").onclick=()=>switchTab("assets");
 $("btn-sync").onclick=syncNow;$("btn-run-sync-2").onclick=syncNow;$("btn-refresh-indices").onclick=refreshIndices;$("btn-refresh-prices").onclick=refreshPrices;$("btn-prices-assets").onclick=refreshPrices;$("btn-refresh-dividends").onclick=()=>refreshDividends(false);$("btn-notif").onclick=()=>showToast("오늘 자동 적립 정상 실행됨");
 
 
@@ -3790,6 +4317,58 @@ function updateAptPickedMeta() {
   box.textContent = `선택 위치: ${addr || "지도 좌표 지정"}${lat && lng ? ` (${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)})` : ""}`;
 }
 
+
+function normalizeDongStr(d) {
+  const s = String(d || "").trim().replace(/\s+/g, "");
+  if (!s) return "";
+  return s.endsWith("동") ? s : s + "동";
+}
+
+function getEffectiveAptValuation(ap) {
+  const fallbackPrice = Number(ap.currentPrice || ap.buyPrice || 0);
+  const targetDong = normalizeDongStr(ap.dong);
+  if (targetDong) {
+    const cutoff = new Date();
+    cutoff.setFullYear(cutoff.getFullYear() - 1);
+    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const allDeals = getAptNormalizedDeals(ap);
+    const matched = allDeals
+      .filter((d) => d.dealType === "매매" && !d.canceled && normalizeDongStr(d.dong) === targetDong && String(d.date || "") >= cutoffStr && Number(d.priceMan || 0) > 0)
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    if (matched.length > 0) {
+      const latest = matched[0];
+      return {
+        price: Number(latest.priceMan) * 10000,
+        usedDong: true,
+        dongLabel: targetDong,
+        dealDate: latest.date || "",
+        floor: latest.floor || "",
+        note: `${targetDong} 최근 1년 실거래 ${latest.date}${latest.floor ? ` · ${latest.floor}층` : ""}`
+      };
+    }
+    return {
+      price: fallbackPrice,
+      usedDong: false,
+      dongLabel: targetDong,
+      dealDate: ap.recentDealDate || "",
+      floor: ap.recentDealFloor || "",
+      note: ap.recentDealDate
+        ? `${targetDong} 1년 거래 없음 · 단지 실거래 ${ap.recentDealDate}${ap.recentDealFloor ? ` · ${ap.recentDealFloor}층` : ""}`
+        : `${targetDong} 1년 거래 없음 · 실거래가 조회 필요`
+    };
+  }
+  return {
+    price: fallbackPrice,
+    usedDong: false,
+    dongLabel: "",
+    dealDate: ap.recentDealDate || "",
+    floor: ap.recentDealFloor || "",
+    note: ap.recentDealDate
+      ? `최근 실거래 ${ap.recentDealDate}${ap.recentDealFloor ? ` · ${ap.recentDealFloor}층` : ""}${ap.recentDealSource ? ` (${ap.recentDealSource})` : ""}`
+      : "실거래가 조회를 눌러 최신 가격을 불러오세요"
+  };
+}
+
 function fmtEok(v) {
   const n = Number(v || 0);
   if (Math.abs(n) >= 100000000) {
@@ -3807,7 +4386,7 @@ function renderRealEstate() {
   const mg = re.mortgage || {};
   const reps = [...(re.repayments || [])].sort((a, b) => String(b.month || "").localeCompare(String(a.month || "")));
 
-  const totalCur = apts.reduce((s, a) => s + Number(a.currentPrice || a.buyPrice || 0), 0);
+  const totalCur = apts.reduce((s, a) => s + getEffectiveAptValuation(a).price, 0);
   const totalBuy = apts.reduce((s, a) => s + Number(a.buyPrice || 0), 0);
   const remain = Number(mg.remainingBalance || 0);
   const netEquity = totalCur - remain;
@@ -3832,19 +4411,18 @@ function renderRealEstate() {
   } else {
     aptBox.innerHTML = apts.map((ap) => {
       const buy = Number(ap.buyPrice || 0);
-      const cur = Number(ap.currentPrice || buy);
+      const valInfo = getEffectiveAptValuation(ap);
+      const cur = valInfo.price;
       const diff = cur - buy;
       const pct = buy > 0 ? (diff / buy) * 100 : 0;
       const pyeong = ap.area ? (Number(ap.area) / 3.3058).toFixed(1) : "";
-      const dealMeta = ap.recentDealDate
-        ? `<span class="nowrap-date">최근 실거래 ${ap.recentDealDate}</span>${ap.recentDealFloor ? ` · <span class="nowrap-token">${ap.recentDealFloor}층</span>` : ""}${ap.recentDealSource ? ` <span class="nowrap-token">(${ap.recentDealSource})</span>` : ""}`
-        : "실거래가 조회를 눌러 최신 가격을 불러오세요";
+      const dealMeta = valInfo.note;
       const recentRows = (ap.recentDeals || []).map((d) => `• <span class="nowrap-date">${d.dealDate}</span> · <span class="nowrap-token">${d.area || ap.area || ""}㎡</span> · ${d.floor || "-"}층 · <b>${fmtKRW(d.price)}</b>`).join("<br/>");
       const naverSearchUrl = (ap.lat && ap.lng) ? `https://m.land.naver.com/map/${Number(ap.lat).toFixed(6)}:${Number(ap.lng).toFixed(6)}:16/APT` : `https://m.land.naver.com/search/result/${encodeURIComponent((ap.region ? ap.region + " " : "") + ap.name)}`;
       return `<div class="dca-card stock-themed" id="apt-${ap.id}" style="${getStockCardStyle(ap.name, ap.name, '부동산')}">` +
         `<div class="dca-top"><div class="card-title-wrap">` +
         `<div class="dca-name single-line" style="cursor:pointer;" onclick="openAptDetail('${ap.id}')"><span class="stock-color-dot"></span>${ap.name} <span style="font-size:0.72rem;color:var(--emerald);">›</span></div>` +
-        `<div class="dca-sub"><span class="acc-badge">${ap.region || ap.lawdCd || "지역 미지정"}</span>${ap.area ? `${ap.area}㎡ (${pyeong}평)` : ""}${ap.buyDate ? ` · <span class="nowrap-date">매수 ${ap.buyDate}</span>` : ""}</div>` +
+        `<div class="dca-sub"><span class="acc-badge">${ap.region || ap.lawdCd || "지역 미지정"}</span>${ap.dong ? `<span class="acc-badge">${normalizeDongStr(ap.dong)}</span>` : ""}${ap.area ? `${ap.area}㎡ (${pyeong}평)` : ""}${ap.buyDate ? ` · <span class="nowrap-date">매수 ${ap.buyDate}</span>` : ""}</div>` +
         `<div class="dca-sub" style="margin-top:3px;color:var(--emerald);font-weight:700;">${dealMeta}</div>` +
         `</div></div>` +
         `<div class="dca-metrics">` +
@@ -3877,13 +4455,12 @@ function renderRealEstate() {
     } else {
       wBox.innerHTML = watchApts.map((ap) => {
         const targetP = Number(ap.buyPrice || 0);
-        const cur = Number(ap.currentPrice || targetP);
+        const valInfo = getEffectiveAptValuation(ap);
+        const cur = valInfo.price || targetP;
         const diff = targetP > 0 ? cur - targetP : 0;
         const pct = targetP > 0 ? (diff / targetP) * 100 : 0;
         const pyeong = ap.area ? (Number(ap.area) / 3.3058).toFixed(1) : "";
-        const dealMeta = ap.recentDealDate
-          ? `<span class="nowrap-date">최근 실거래 ${ap.recentDealDate}</span>${ap.recentDealFloor ? ` · <span class="nowrap-token">${ap.recentDealFloor}층</span>` : ""}`
-          : "조회↻를 눌러 최신 실거래가를 불러오세요";
+        const dealMeta = valInfo.note;
         return `<div class="dca-card stock-themed" id="apt-${ap.id}" style="${getStockCardStyle(ap.name, ap.name, '부동산')}">` +
           `<div class="dca-top"><div class="card-title-wrap">` +
           `<div class="dca-name single-line" style="cursor:pointer;" onclick="openAptDetail('${ap.id}')"><span class="watch-badge">관심</span>${ap.name} <span style="font-size:0.72rem;color:var(--emerald);">›</span></div>` +
@@ -4048,6 +4625,7 @@ window.editApt = (id) => {
   $("apt-name").value = ap.name || "";
   $("apt-lawd").value = ap.lawdCd || "";
   $("apt-area").value = ap.area || "";
+  if ($("apt-dong")) $("apt-dong").value = ap.dong || "";
   $("apt-buy-price").value = ap.buyPrice || "";
   $("apt-cur-price").value = ap.currentPrice || "";
   $("apt-buy-date").value = ap.buyDate || "";
@@ -4070,7 +4648,7 @@ function openAptModalWithRole(role) {
   updateAptRoleUi();
   $("apt-modal-title").textContent = role === "watch" ? "관심 아파트 추가" : "보유 아파트 추가";
   $("apt-edit-id").value = "";
-  ["apt-name", "apt-lawd", "apt-area", "apt-buy-price", "apt-cur-price", "apt-buy-date", "apt-lat", "apt-lng", "apt-addr"].forEach((id) => $(id).value = "");
+  ["apt-name", "apt-lawd", "apt-area", "apt-dong", "apt-buy-price", "apt-cur-price", "apt-buy-date", "apt-lat", "apt-lng", "apt-addr"].forEach((id) => { if ($(id)) $(id).value = ""; });
   updateAptPickedMeta();
   $("apt-modal").classList.remove("hidden");
 }
@@ -4115,6 +4693,7 @@ $("btn-save-apt").onclick = () => {
     region: region || (prev ? prev.region : "") || $("apt-lawd").value.trim(),
     lawdCd: $("apt-lawd").value.trim(),
     area: Number($("apt-area").value || 0),
+    dong: $("apt-dong") ? normalizeDongStr($("apt-dong").value) : (prev ? prev.dong || "" : ""),
     buyPrice: buyPrice,
     currentPrice: curPrice,
     buyDate: $("apt-buy-date").value || "",
@@ -5164,8 +5743,8 @@ function renderVsChart() {
   $("vs-summary").innerHTML = `<b style="color:#4f46e5;">● ${ap.name}</b>: 최근 ${dType} <b>${fmtManPrice(lastA, 0, dType)}</b><br/><b style="color:#ea580c;">● ${bName}</b>: 최근 ${dType} <b>${fmtManPrice(lastB, 0, dType)}</b>`;
 }
 
-function renderAll(){populateAccountSelects();renderHome();renderAssets();renderDca();renderDividends();renderRealEstate();}
-normalizeStore();syncAssetsToDividends();syncAssetsToDca();bindAutoTickerInputs();recordHistorySnapshot();recordCurrentYearDivSnapshot();renderAll();
+function renderAll(){populateAccountSelects();renderHome();renderAssets();renderHeatmapPage();renderDca();renderDividends();renderRealEstate();}
+normalizeStore();syncAssetsToDividends();syncAssetsToDca();bindAutoTickerInputs();bindDcaScheduleControls();recordHistorySnapshot();recordCurrentYearDivSnapshot();renderAll();
 async function runAutoRefreshCycle() {
   if (!cfg.url) return;
   try {

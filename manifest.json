@@ -1,1 +1,1 @@
-{ "name": "My All In One APP", "short_name": "My All In One", "start_url": "./index.html", "display": "standalone", "background_color": "#f4f6fc", "theme_color": "#16193b", "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png" }] }
+{ "name": "자산 관리 어플", "short_name": "자산 관리 어플", "start_url": "./index.html", "display": "standalone", "background_color": "#f4f6fc", "theme_color": "#16193b", "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png" }] }

@@ -761,9 +761,9 @@ function writeStructuredSheets_(ss, payload) {
   if (payload.realEstate) {
     const shR = getOrCreateSheet_(ss, "RealEstate");
     shR.clearContents();
-    const rRows = [["구분", "아파트명", "지역", "법정동코드", "전용면적(㎡)", "구매가/목표가", "최근실거래가", "매수일", "최근거래일", "위도", "경도"]];
+    const rRows = [["구분", "아파트명", "동", "지역", "법정동코드", "전용면적(㎡)", "구매가/목표가", "최근실거래가", "매수일", "최근거래일", "위도", "경도"]];
     (payload.realEstate.apartments || []).forEach(function (ap) {
-      rRows.push([ap.role === "watch" ? "관심" : "보유", ap.name || "", ap.region || "", ap.lawdCd || "", ap.area || 0, ap.buyPrice || 0, ap.currentPrice || 0, ap.buyDate || "", ap.recentDealDate || "", ap.lat || "", ap.lng || ""]);
+      rRows.push([ap.role === "watch" ? "관심" : "보유", ap.name || "", ap.dong || "", ap.region || "", ap.lawdCd || "", ap.area || 0, ap.buyPrice || 0, ap.currentPrice || 0, ap.buyDate || "", ap.recentDealDate || "", ap.lat || "", ap.lng || ""]);
     });
     shR.getRange(1, 1, rRows.length, rRows[0].length).setValues(rRows);
 
